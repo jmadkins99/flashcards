@@ -76,6 +76,11 @@ Firebase SDK from the `firebase` npm package. Case 81 checks that without the
 opt-in Firebase stays off. To try sync by hand, run `bash tests/emulators.sh`
 and set that key in the page.
 
+Case 90 runs `sync/merge.js` the same way but on its own emulator ports
+(`firebase/firebase.merge.json`, 9299 and 8280, which the page is told
+through `localStorage 'flashcards.emulatorPorts'`), so it can run beside case
+80. It covers merging and tombstones.
+
 ## CI
 
 `.github/workflows/tests.yml`: four `shard` jobs run the suite, `guardrails`

@@ -15,9 +15,16 @@
         //   history, so it rewrites only the schedule document.
         // - Each write carries a new rev and, as its base, the rev of the
         //   document it was made from; the rules refuse a write whose base is
-        //   not the cloud's current rev. After a refusal this device takes the
-        //   cloud's document and nothing goes up for that document until it
-        //   has. (Merging Card by Card instead is ticket #13.)
+        //   not the cloud's current rev. After a refusal nothing goes up for
+        //   that document until the cloud's copy is here; then this device
+        //   merges it with its own, Card by Card and Word by Word, and writes
+        //   again. Of two copies of a Card or Word, one that only one side
+        //   changed since the cloud's copy this device last saw wins, and when
+        //   both changed, the newer modified time does, as in Anki's own sync.
+        // - Deleting a Deck or a Word leaves a tombstone (users/{uid}/
+        //   tombstones/{id}), so a device that missed the deletion can't bring
+        //   it back: the rules refuse creating a deleted Deck's documents, and
+        //   a tombstone that arrives removes the Deck or Word here.
         // - On the first snapshot from the server, Decks the cloud doesn't have
         //   go up and the cloud's Decks come down.
         // - Signing in or out reloads the page.
@@ -66,8 +73,10 @@
                     firebase.initializeApp(DEV ? { ...CONFIG, projectId: 'demo-flashcards' } : CONFIG);
                     const db = firebase.firestore();
                     if (DEV) {
-                        firebase.auth().useEmulator('http://127.0.0.1:9199', { disableWarnings: true });
-                        db.useEmulator('127.0.0.1', 8180);
+                        // Cases that run side by side on their own emulators say which ports.
+                        const ports = JSON.parse(localStorage.getItem('flashcards.emulatorPorts') || '{"auth":9199,"firestore":8180}');
+                        firebase.auth().useEmulator('http://127.0.0.1:' + ports.auth, { disableWarnings: true });
+                        db.useEmulator('127.0.0.1', ports.firestore);
                     }
                     db.enablePersistence({ synchronizeTabs: true }).catch(warn('offline persistence'));
 
@@ -106,25 +115,78 @@
             const canon = (x) => JSON.stringify(sortKeys(x));
             const chunkOf = (word) => Math.floor(word.position / CHUNK_SIZE);
             const chunkId = (deckId, n) => deckId + '-' + n;
+            const same = (a, b) => canon(a) === canon(b);
+
+            // Of one Card, Word or Deck name as this device has it (l), as the cloud
+            // has it (c) and as the cloud had it when this device last saw it (b,
+            // undefined if it never did): the side only one device changed, or else
+            // the newer one, the cloud's on a tie.
+            function pick(l, c, b) {
+                if (same(l, c)) return c;
+                if (b !== undefined && same(c, b)) return l;
+                if (b !== undefined && same(l, b)) return c;
+                return (l.modified || 0) > (c.modified || 0) ? l : c;
+            }
+
+            const mergeMaps = (l, c, b) => {
+                const out = {};
+                for (const id of new Set([...Object.keys(l), ...Object.keys(c)])) {
+                    out[id] = id in l && id in c ? pick(l[id], c[id], b[id]) : (l[id] || c[id]);
+                }
+                return out;
+            };
+
+            // The Study day's counts. Two devices that each studied since the cloud's
+            // copy both count; with no common copy, the larger count stands.
+            function mergeHistory(l, c, b) {
+                if (b !== undefined && same(c, b)) return l;
+                if (b !== undefined && same(l, b)) return c;
+                if (!l || !c) return l || c;
+                if (l.day !== c.day) return l.day > c.day ? l : c;
+                const from = b === null ? { newStudied: 0, reviewStudied: 0 } : (b && b.day === c.day ? b : null);
+                const count = (k) => (from ? Math.max(0, c[k] + l[k] - from[k]) : Math.max(l[k], c[k]));
+                return { ...c, newStudied: count('newStudied'), reviewStudied: count('reviewStudied') };
+            }
+
+            // Merges this device's content of a cloud document (l) with the cloud's (c),
+            // given the content the cloud had when this device last saw it (b or null).
+            function merge(kind, l, c, b) {
+                if (kind === 'deck') {
+                    const meta = (x) => ({ name: x.name, modified: x.modified });
+                    const { name, modified } = pick(meta(l), meta(c), b ? meta(b) : undefined);
+                    return {
+                        name, modified,
+                        nextPosition: Math.max(l.nextPosition, c.nextPosition),
+                        history: mergeHistory(l.history, c.history, b ? b.history : undefined),
+                        cards: mergeMaps(l.cards, c.cards, b ? b.cards : {}),
+                    };
+                }
+                const byId = (words) => Object.fromEntries(words.map((w) => [w.id, w]));
+                const words = Object.values(mergeMaps(byId(l.words), byId(c.words), b ? byId(b.words) : {}));
+                return { deckId: c.deckId, chunk: c.chunk, words: words.sort((x, y) => x.position - y.position) };
+            }
 
             function start(user) {
                 const db = firebase.firestore();
                 const userDoc = db.collection('users').doc(user.uid);
-                const cols = { deck: userDoc.collection('decks'), chunk: userDoc.collection('chunks') };
+                const cols = { deck: userDoc.collection('decks'), chunk: userDoc.collection('chunks'), tombstone: userDoc.collection('tombstones') };
 
                 // Per cloud document, by "kind:id": { synced: canon of its content as
                 // the cloud last had it, made: the rev this device's copy was made
                 // from (its next write's base), seen: the rev of the cloud's copy it
-                // last saw, stale: a write was refused, so nothing goes up until the
-                // cloud's copy is here }.
+                // last saw, base: that copy's content, stale: a write was refused, so
+                // nothing goes up until the cloud's copy is here }.
                 const docs = new Map();
-                const known = { deck: false, chunk: false }; // each collection's server snapshot has arrived
+                const newEntry = () => ({ synced: null, made: null, seen: null, stale: false, base: null });
+                const known = { deck: false, chunk: false, tombstone: false };
+                // The ids of the tombstones the cloud has (or is being sent).
+                const cloudTombstones = new Set(); // each collection's server snapshot has arrived
                 // Which Deck a Card belongs to, as the cloud said: a Card can arrive
                 // before the chunk holding its Word.
                 const deckOfCard = new Map();
                 let timer = null;
 
-                const isKnown = () => known.deck && known.chunk;
+                const isKnown = () => known.deck && known.chunk && known.tombstone;
 
                 // What this device's Store says each cloud document holds: key -> { kind, id, content }.
                 function localDocs() {
@@ -138,7 +200,7 @@
                         }
                         out.set('deck:' + deck.id, {
                             kind: 'deck', id: deck.id,
-                            content: { name: deck.name, nextPosition: deck.nextPosition, history: histories[deck.id] || null, cards: deckCards },
+                            content: { name: deck.name, modified: deck.modified || 0, nextPosition: deck.nextPosition, history: histories[deck.id] || null, cards: deckCards },
                         });
                         const chunks = new Map();
                         for (const w of words) {
@@ -152,16 +214,23 @@
                                 content: { deckId: deck.id, chunk: n, words: ws.sort((a, b) => a.position - b.position) },
                             });
                         }
+                        // A chunk that lost its last Word is written empty, not deleted: a
+                        // device that missed it would otherwise create it again.
+                        for (const key of docs.keys()) {
+                            const prefix = 'chunk:' + deck.id + '-';
+                            if (!key.startsWith(prefix) || out.has(key)) continue;
+                            out.set(key, { kind: 'chunk', id: key.slice(6), content: { deckId: deck.id, chunk: Number(key.slice(prefix.length)), words: [] } });
+                        }
                     }
                     return out;
                 }
 
                 const contentOf = (kind, data) => kind === 'deck'
-                    ? { name: data.name, nextPosition: data.nextPosition, history: data.history || null, cards: data.cards || {} }
+                    ? { name: data.name, modified: data.modified || 0, nextPosition: data.nextPosition, history: data.history || null, cards: data.cards || {} }
                     : { deckId: data.deckId, chunk: data.chunk, words: data.words || [] };
 
                 function write(key, local) {
-                    const entry = docs.get(key) || { synced: null, made: null, seen: null, stale: false };
+                    const entry = docs.get(key) || newEntry();
                     docs.set(key, entry);
                     const ref = cols[local.kind].doc(local.id);
                     const data = plain(local.content);
@@ -184,6 +253,15 @@
                     clearTimeout(timer);
                     timer = null;
                     if (!isKnown()) return;
+                    // Word tombstones of a deleted Deck stay here: the Deck's tombstone
+                    // removes them all, and one document each would be a read each.
+                    const { tombstones } = Store.getState();
+                    const deckDeletions = new Set(tombstones.filter((t) => t.kind === 'deck').map((t) => t.deleted));
+                    for (const t of tombstones) {
+                        if (cloudTombstones.has(t.id) || (t.kind === 'word' && deckDeletions.has(t.deleted))) continue;
+                        cloudTombstones.add(t.id);
+                        cols.tombstone.doc(t.id).set(plain(t)).catch(warn('tombstone'));
+                    }
                     const local = localDocs();
                     for (const [key, l] of local) {
                         const entry = docs.get(key);
@@ -203,24 +281,32 @@
                 window.addEventListener('pagehide', () => { if (timer) push(); });
                 document.addEventListener('visibilitychange', () => { if (document.hidden && timer) push(); });
 
-                // Lands cloud documents in the Store: `changed` is [{ kind, id, data }], `removed` is [{ kind, id }].
-                function land(changed, removed) {
+                // Lands cloud documents and tombstones in the Store: `changed` is
+                // [{ kind, id, data }], `removed` is [{ kind, id }], `tombs` is [{ id, kind, deleted }].
+                function land(changed, removed, tombs) {
                     Store.applyCloud((state) => {
-                        let { decks, words, cards, histories, openDeckId } = state;
+                        let { decks, words, cards, histories, openDeckId, tombstones } = state;
+                        const dropWords = (gone) => {
+                            words = words.filter((w) => !gone.has(w.id));
+                            cards = cards.filter((c) => !gone.has(c.wordId));
+                        };
                         const dropDeck = (deckId) => {
-                            const gone = new Set(words.filter((w) => w.deckId === deckId).map((w) => w.id));
+                            dropWords(new Set(words.filter((w) => w.deckId === deckId).map((w) => w.id)));
                             decks = decks.filter((d) => d.id !== deckId);
-                            words = words.filter((w) => w.deckId !== deckId);
-                            cards = cards.filter((c) => !gone.has(c.wordId) && deckOfCard.get(c.id) !== deckId);
+                            cards = cards.filter((c) => deckOfCard.get(c.id) !== deckId);
                             const { [deckId]: dropped, ...rest } = histories;
                             histories = rest;
                             if (openDeckId === deckId) openDeckId = null;
                         };
-                        const dropChunk = (deckId, n, keep) => {
-                            const gone = new Set(words.filter((w) => w.deckId === deckId && chunkOf(w) === n && !keep.has(w.id)).map((w) => w.id));
-                            words = words.filter((w) => !gone.has(w.id));
-                            cards = cards.filter((c) => !gone.has(c.wordId));
-                        };
+                        const dropChunk = (deckId, n, keep) => dropWords(new Set(
+                            words.filter((w) => w.deckId === deckId && chunkOf(w) === n && !keep.has(w.id)).map((w) => w.id)));
+                        const have = new Set(tombstones.map((t) => t.id));
+                        for (const t of tombs) {
+                            if (have.has(t.id)) continue;
+                            have.add(t.id);
+                            tombstones = [...tombstones, t];
+                            if (t.kind === 'deck') dropDeck(t.id); else dropWords(new Set([t.id]));
+                        }
                         for (const { kind, id } of removed) {
                             if (kind === 'deck') dropDeck(id);
                             else {
@@ -230,22 +316,29 @@
                         }
                         for (const { kind, id, data } of changed) {
                             if (kind === 'deck') {
+                                if (have.has(id)) continue;
                                 const mine = new Set(words.filter((w) => w.deckId === id).map((w) => w.id));
-                                const incoming = data.cards || {};
-                                cards = cards.filter((c) => !mine.has(c.wordId) && deckOfCard.get(c.id) !== id && !(c.id in incoming));
-                                for (const c of Object.values(incoming)) { cards.push(c); deckOfCard.set(c.id, id); }
+                                const incoming = Object.values(data.cards || {}).filter((c) => !have.has(c.wordId));
+                                const ids = new Set(incoming.map((c) => c.id));
+                                cards = cards.filter((c) => !mine.has(c.wordId) && deckOfCard.get(c.id) !== id && !ids.has(c.id));
+                                for (const c of incoming) { cards.push(c); deckOfCard.set(c.id, id); }
                                 const deck = { id, name: data.name, nextPosition: data.nextPosition };
+                                if (data.modified) deck.modified = data.modified;
                                 decks = decks.some((d) => d.id === id) ? decks.map((d) => d.id === id ? deck : d) : [...decks, deck];
                                 const { [id]: dropped, ...rest } = histories;
                                 histories = data.history ? { ...rest, [id]: data.history } : rest;
                             } else {
-                                const incoming = data.words || [];
-                                dropChunk(data.deckId, data.chunk, new Set(incoming.map((w) => w.id)));
+                                if (have.has(data.deckId)) continue;
+                                const incoming = (data.words || []).filter((w) => !have.has(w.id));
                                 const ids = new Set(incoming.map((w) => w.id));
+                                dropChunk(data.deckId, data.chunk, ids);
                                 words = [...words.filter((w) => !ids.has(w.id)), ...incoming];
                             }
                         }
-                        return { ...state, decks, words, cards, histories, openDeckId };
+                        // A Word that stopped being done (the other device's newer copy) has no Cards.
+                        const statusOf = new Map(words.map((w) => [w.id, w.fetchStatus]));
+                        cards = cards.filter((c) => !statusOf.has(c.wordId) || statusOf.get(c.wordId) === 'done');
+                        return { ...state, decks, words, cards, histories, openDeckId, tombstones };
                     });
                 }
 
@@ -253,13 +346,14 @@
                     if (!snap.metadata.fromCache) known[kind] = true;
                     const changed = [];
                     const present = new Set();
+                    let locals = null;
                     snap.forEach((d) => {
                         const key = kind + ':' + d.id;
                         present.add(key);
                         if (d.metadata.hasPendingWrites) return; // our own write, not news
                         const data = d.data();
                         const rev = data.rev || null;
-                        const entry = docs.get(key) || { synced: null, made: null, seen: null, stale: false };
+                        const entry = docs.get(key) || newEntry();
                         // A refused write rolls back to the copy this device last saw,
                         // which the refusal proves the cloud has moved on from: wait
                         // for the server's.
@@ -269,9 +363,15 @@
                         entry.made = rev;
                         entry.stale = false;
                         const content = contentOf(kind, data);
+                        const base = entry.base;
+                        entry.base = content;
                         if (canon(content) === entry.synced) return; // our own write's echo
                         entry.synced = canon(content);
-                        changed.push({ kind, id: d.id, data: content });
+                        // This device's copy has changes the cloud's doesn't: merge them.
+                        locals = locals || localDocs();
+                        const local = locals.get(key);
+                        const mine = local && !same(local.content, base) ? merge(kind, local.content, content, base) : content;
+                        changed.push({ kind, id: d.id, data: mine });
                     });
                     const removed = [];
                     if (!snap.metadata.fromCache) {
@@ -283,11 +383,29 @@
                             removed.push({ kind, id: key.slice(kind.length + 1) });
                         }
                     }
-                    if (changed.length || removed.length) land(changed, removed);
+                    if (changed.length || removed.length) land(changed, removed, []);
+                    if (isKnown()) schedulePush();
+                }
+
+                function onTombstones(snap) {
+                    if (!snap.metadata.fromCache) known.tombstone = true;
+                    const fresh = [];
+                    const have = new Set(Store.getState().tombstones.map((t) => t.id));
+                    snap.forEach((d) => {
+                        const { id, kind, deleted } = d.data();
+                        cloudTombstones.add(d.id);
+                        if (!have.has(id)) fresh.push({ id, kind, deleted });
+                        if (kind !== 'deck' || have.has(id)) return;
+                        for (const key of [...docs.keys()]) {
+                            if (key === 'deck:' + id || key.startsWith('chunk:' + id + '-')) docs.delete(key);
+                        }
+                    });
+                    if (fresh.length) land([], [], fresh);
                     if (isKnown()) schedulePush();
                 }
 
                 cols.deck.onSnapshot({ includeMetadataChanges: true }, (snap) => onSnapshot('deck', snap), warn('Deck listener'));
                 cols.chunk.onSnapshot({ includeMetadataChanges: true }, (snap) => onSnapshot('chunk', snap), warn('chunk listener'));
+                cols.tombstone.onSnapshot({ includeMetadataChanges: true }, onTombstones, warn('tombstone listener'));
             }
         })();
