@@ -1,0 +1,4 @@
+# Machine state is never committed.
+.claude/
+CLAUDE.md
+CLAUDE.local.md

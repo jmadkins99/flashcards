@@ -1,0 +1,114 @@
+# CI/CD: the headless suite, split across four machines, then a deploy to
+# GitHub Pages on main. Same shape as gym-tracker's workflow.
+#
+# The suite runs on branches, not on the merge to main. The "protect main"
+# ruleset only lets a PR merge when its branch is up to date with main and
+# green, and a squash merge of an up-to-date branch puts exactly the tested
+# files on main, so a second run there would test the same code again.
+name: tests
+
+on:
+  push:
+    branches: ['**'] # branches only; tags don't run tests
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+# A newer push to a branch cancels the run it makes stale. Never on main,
+# where cancelling could stop a deploy halfway.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Read-only token for every job unless it says otherwise (deploy does).
+permissions:
+  contents: read
+
+jobs:
+  shard:
+    name: shard ${{ matrix.shard }}
+    # Skipped only for the merge push to main (see the top of the file). The
+    # "Run workflow" button still tests main on demand.
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    strategy:
+      fail-fast: false # let every slice finish, so one run shows every failure
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest # ships Google Chrome at /usr/bin/google-chrome, which tests/lib/browser.js finds
+    timeout-minutes: 20 # a hung Chrome would otherwise burn the 6-hour default
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Run tests
+        working-directory: tests
+        env:
+          TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: bash run.sh
+
+  # The ?v= check compares the branch with its merge-base with origin/main,
+  # hence fetch-depth 0. Skipped on the merge push to main, like the shards.
+  guardrails:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: bash tests/cache-bust.sh
+      - run: bash tests/check-cache-bust.sh
+      - run: bash tests/check-shellcheck.sh
+      # The runner self-test needs puppeteer-core and a Chrome.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install test dependencies
+        working-directory: tests
+        run: npm install --silent --no-audit --no-fund
+      - run: bash tests/check-runner.sh
+
+  # The one check the "protect main" ruleset requires, so the shard count can
+  # change without touching the ruleset. `always()` because a job skipped
+  # after a failed shard would count as passing; this one has to fail instead.
+  # The one skip it accepts is the merge push to main.
+  test:
+    needs: [shard, guardrails]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          merge_push="${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+          ok() { [ "$1" = success ] || { [ "$merge_push" = true ] && [ "$1" = skipped ]; }; }
+          ok "${{ needs.shard.result }}" && ok "${{ needs.guardrails.result }}"
+
+  # Upload and deploy are separate jobs, as in GitHub's starter Pages
+  # workflow: in one job, deploy-pages can look the artifact up before GitHub
+  # has listed it. Re-running a failed deploy can't recover (a second
+  # github-pages artifact fails on the duplicate); start a fresh run instead
+  # ("Run workflow", or `gh workflow run tests.yml --ref main`).
+  build:
+    needs: test
+    # !cancelled(), not always(): a cancelled run must never deploy.
+    if: ${{ !cancelled() && needs.test.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # The whole repo. Hidden files (.github, .gitattributes) are left out by
+      # the action.
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
