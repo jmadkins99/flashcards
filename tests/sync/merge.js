@@ -104,27 +104,27 @@ const cid = (p, ord) => A0 + p + ord;
         const B = await open(browsers[1], false);
         await waitFor(B, "A's Words", () => JSON.parse(storage.getItem('words') || '[]').length === 5);
 
-        // Cards that arrive for a Word still waiting on its Definition here (the
-        // schedule chunk reached this device before the Word chunk) are kept, and
-        // the next push does not erase them from the cloud.
+        // A Card with a Grade on it arrives for a Word still waiting on its
+        // Definition here (the schedule chunk reached this device before the Word
+        // chunk): it is kept and not offered for study, and the next push does
+        // not erase it from the cloud.
         const rewriteCards = (page, edit) => page.evaluate(async (path, edit) => {
             const ref = firebase.firestore().doc('users/' + firebase.auth().currentUser.uid + '/' + path);
             const d = (await ref.get({ source: 'server' })).data();
             const cards = new Function('cards', edit + '; return cards')(JSON.parse(d.cards));
             await ref.set({ ...d, cards: JSON.stringify(cards), rev: 'by-hand-' + Math.random(), base: d.rev });
         }, SCHEDULE, edit);
-        const early = '10000000000000000p00';
+        const newCount = (page) => page.evaluate(() => Store.studyQueue('deck1', Date.now()).counts.new);
+        const before = [await newCount(A), await newCount(B)];
+        const early = '1000000000000000099';
         await rewriteCards(A, 'cards["' + early + '"] = { id: "' + early + '", wordId: "p0", ord: 0, type: 0, queue: 0, due: 3, interval: 0,'
-            + ' easeFactor: 0, reps: 0, lapses: 0, remainingSteps: 0, modified: 1 }');
-        for (const page of [A, B]) {
+            + ' easeFactor: 0, reps: 2, lapses: 0, remainingSteps: 0, modified: 1 }');
+        for (const [i, page] of [A, B].entries()) {
             await waitFor(page, 'the Card for a waiting Word to stay', (id) => JSON.parse(storage.getItem('cards')).some((c) => c.id === id), early);
             await drained(page);
+            eq(await newCount(page), before[i], 'the Card for a waiting Word is not offered for study');
         }
         eq(Object.keys(await cloudCards(A)).includes(early), true, 'the cloud keeps the Card for a waiting Word');
-        await rewriteCards(A, 'delete cards["' + early + '"]');
-        for (const page of [A, B]) {
-            await waitFor(page, 'the Card to go', (id) => !JSON.parse(storage.getItem('cards')).some((c) => c.id === id), early);
-        }
 
         // Both devices fetch the pending Words' Definitions at once.
         await network(A, false);
@@ -141,6 +141,11 @@ const cid = (p, ord) => A0 + p + ord;
         await drained(A);
         eq(Object.keys(await cloudCards(A)).length, 10, 'the cloud has one pair of Cards per Word');
         eq([(await stored(A, 'cards')).length, (await stored(B, 'cards')).length], [10, 10], 'and so does each device');
+        for (const page of [A, B]) {
+            const p0 = (await stored(page, 'cards')).filter((c) => c.wordId === 'p0');
+            eq([p0.map((c) => c.ord).sort(), p0.find((c) => c.id === early).reps], [[0, 1], 2],
+                'the Word that had an early Card keeps it and its Grade, and gets only the missing Card');
+        }
 
         // Both Grade different Cards while offline.
         await network(A, false);

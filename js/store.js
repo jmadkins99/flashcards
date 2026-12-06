@@ -145,15 +145,17 @@
 
             const isFailed = (word) => !!word && word.fetchStatus === 'failed';
 
-            // Gives a waiting or Failed word its Definition and its two Cards,
-            // at the Word's position.
+            // Gives a waiting or Failed word its Definition and the Cards it lacks,
+            // at the Word's position. Cards that synced in before the Definition
+            // are kept as they are, with their schedules.
             function giveDefinition(wordId, definition, allowed) {
                 if (!allowed(state.words.find((w) => w.id === wordId))) return;
                 const now = Date.now();
                 const words = state.words.map((w) => w.id !== wordId ? w :
                     { ...w, definition, fetchStatus: 'done', modified: now });
                 const word = words.find((w) => w.id === wordId);
-                commit({ ...state, words, cards: [...state.cards, newCard(word, 0), newCard(word, 1)] });
+                const missing = [0, 1].filter((ord) => !state.cards.some((c) => c.wordId === wordId && c.ord === ord));
+                commit({ ...state, words, cards: [...state.cards, ...missing.map((ord) => newCard(word, ord))] });
             }
 
             const setDefinition = (wordId, definition) => giveDefinition(wordId, definition, isPending);
@@ -208,6 +210,7 @@
                 commit({
                     ...state,
                     words: state.words.filter((w) => w.id !== wordId),
+                    cards: state.cards.filter((c) => c.wordId !== wordId),
                     tombstones: [...state.tombstones, { id: wordId, kind: 'word', deleted: Date.now() }],
                 });
             }
@@ -248,10 +251,10 @@
             const toScheduler = (card) => ({ ...card, mod: Math.floor(card.modified / 1000) });
             const fromScheduler = ({ mod, ...card }, modified) => ({ ...card, modified });
 
-            // The Deck's Cards. Only Words with Definitions have Cards, so waiting
-            // and Failed words are left out.
+            // The Deck's Cards for study. Only Words with Definitions are studied, so
+            // Cards that synced in for a waiting or Failed word are left out.
             function deckCards(deckId) {
-                const wordIds = new Set(state.words.filter((w) => w.deckId === deckId).map((w) => w.id));
+                const wordIds = new Set(state.words.filter((w) => w.deckId === deckId && w.fetchStatus === 'done').map((w) => w.id));
                 return state.cards.filter((c) => wordIds.has(c.wordId)).map(toScheduler);
             }
 
