@@ -49,6 +49,7 @@ const sizes = (page) => page.evaluate(() => {
 
         const all = await sizes(page);
         eq(Object.keys(all).filter((k) => /^(pencil|undo|gear)/.test(k)).length, 3, 'pencil, Undo and gear are all on screen');
+        eq(Object.keys(all).filter((k) => k.startsWith('nav')).length >= 2, true, 'the bottom nav buttons are on screen');
         const small = Object.entries(all).filter(([, [w, h]]) => w < MIN || h < MIN);
         eq(small, [], 'no Study-screen button is under ' + MIN + ' CSS px');
 

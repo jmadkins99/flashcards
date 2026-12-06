@@ -137,7 +137,7 @@ async function device(server, browser) {
         eq(await pageB.evaluate(() => JSON.parse(storage.getItem('words')).length), WORDS, 'and every Word, mirrored in localStorage');
         eq(await pageB.evaluate(() => JSON.parse(storage.getItem('cards')).length), CARDS, 'and every Card');
 
-        // A Grade on A reaches B without a reload, and rewrites only the schedule document.
+        // A Grade on A reaches B without a reload, and rewrites only the schedule chunk and the Deck document.
         await openDeck(pageA, 'Vocab');
         const before = await shown(pageA);
         await flip(pageA);
