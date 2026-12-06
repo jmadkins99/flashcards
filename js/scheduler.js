@@ -42,7 +42,18 @@
         minimumLapseInterval: 1,
         learnAheadSecs: 1200,
         rolloverHour: 4,
+        // Queue building: stock Anki's limits and mixes; the one change from
+        // stock is that new and review siblings are buried.
+        newPerDay: 20,
+        reviewsPerDay: 200,
+        buryNew: true,
+        buryReviews: true,
+        buryInterdayLearning: false,
+        newMix: 0,
+        interdayLearningMix: 0,
     });
+    // Anki's ReviewMix.
+    const ReviewMix = { MixWithReviews: 0, AfterReviews: 1, BeforeReviews: 2 };
 
     // ---- Rust numeric semantics ------------------------------------------------
 
@@ -230,10 +241,11 @@
     // ---- State context ----------------------------------------------------------------
 
     // Anki's StateContext, built from deck options (defaults) and a fuzz factor.
-    function stateContext(fuzzFactor, options) {
+    function stateContext(fuzzFactor, options, loadBalancer) {
         const o = Object.assign({}, DEFAULT_OPTIONS, options);
         return {
             fuzzFactor,
+            loadBalancer: loadBalancer || null,
             steps: learningSteps(o.learnSteps),
             graduatingIntervalGood: o.graduatingIntervalGood,
             graduatingIntervalEasy: o.graduatingIntervalEasy,
@@ -253,7 +265,13 @@
         return [clamp(minimum, 1, maximum), maximum];
     }
 
+    // Anki's StateContext::with_review_fuzz: the load balancer first, plain fuzz
+    // when it has no answer.
     function ctxWithReviewFuzz(ctx, interval, minimum, maximum) {
+        if (ctx.loadBalancer) {
+            const balanced = ctx.loadBalancer.findInterval(interval, minimum, maximum);
+            if (balanced !== null) return balanced;
+        }
         return withReviewFuzz(ctx.fuzzFactor, interval, minimum, maximum);
     }
 
@@ -472,8 +490,15 @@
     }
 
     // fuzz: false switches fuzz off, as Anki does under cfg!(test).
-    function contextFor(card, fuzz) {
-        return stateContext(fuzz === false ? null : randomUnitF32(fuzzSeed(card)));
+    // balancer: a LoadBalancer built from the Deck's Cards, or absent.
+    function contextFor(card, fuzz, balancer) {
+        if (fuzz === false) return stateContext(null);
+        const seed = fuzzSeed(card);
+        const noteId = DEFAULT_OPTIONS.buryReviews ? card.wordId : undefined;
+        const context = balancer && {
+            findInterval: (interval, minimum, maximum) => balancer.findInterval(interval, minimum, maximum, seed, noteId),
+        };
+        return stateContext(randomUnitF32(seed), undefined, context);
     }
 
     // Anki's current_card_state for a card in a normal deck.
@@ -505,7 +530,7 @@
     function nextStatesFor(card, nowMs, opts) {
         const minutesWest = opts && opts.minutesWest;
         const t = timing(nowMs, minutesWest);
-        const ctx = contextFor(card, opts && opts.fuzz);
+        const ctx = contextFor(card, opts && opts.fuzz, opts && opts.balancer);
         const current = currentState(card, t.daysElapsed, ctx);
         return { t, ctx, states: nextStates(current, ctx) };
     }
@@ -558,7 +583,8 @@
 
     const GRADE_KEYS = { [Grade.Again]: 'again', [Grade.Hard]: 'hard', [Grade.Good]: 'good', [Grade.Easy]: 'easy' };
 
-    // The card after answering with a Grade at time `now`. opts: { minutesWest, fuzz }.
+    // The card after answering with a Grade at time `now`.
+    // opts: { minutesWest, fuzz, balancer } (balancer: see buildBalancer).
     function answerCard(card, grade, nowMs, opts) {
         const key = GRADE_KEYS[grade];
         if (!key) throw new Error('unknown grade ' + grade);
@@ -600,7 +626,7 @@
     }
 
     // The four answer buttons for a card: { again, hard, good, easy }, each
-    // { seconds, label }. opts: { minutesWest, fuzz }.
+    // { seconds, label }. opts: as for answerCard.
     function nextIntervals(card, nowMs, opts) {
         const { t, states } = nextStatesFor(card, nowMs, opts);
         const secsUntilRollover = Math.max(t.nextDayAt - t.nowSecs, 0);
@@ -613,16 +639,292 @@
         return out;
     }
 
+    // ---- Load balancer (rslib/src/scheduler/states/load_balancer.rs) -----------------------
+    // Anki balances per preset; here a Deck is the preset, so a balancer is built from one
+    // Deck's Cards. Easy days stay at Anki's defaults (all Normal, load modifier 1.0), so the
+    // weekday and Reduced/Minimum branches have nothing to do and are left out.
+
+    const MAX_LOAD_BALANCE_INTERVAL = 90;
+    const LOAD_BALANCE_DAYS = 99; // (90 * 1.1f32) as usize
+    const SIBLING_MODIFIER_STEPS = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5];
+    const SIBLING_MODIFIER_RANGE = [1.0, 0.8, 0.6, 0.4, 0.2, 0.000001, 0.2, 0.4, 0.6, 0.8, 1.0].map(f32);
+
+    const f32Bits = new Float32Array(1);
+    const u32Bits = new Uint32Array(f32Bits.buffer);
+    function nextDownF32(x) { f32Bits[0] = x; u32Bits[0] -= 1; return f32Bits[0]; }
+
+    // StdRng::seed_from_u64(seed) + WeightedIndex::<f32>::new(weights).sample(): the weights'
+    // running totals, one uniform draw in 0..total (rand's UniformFloat), then the first total
+    // above the draw. Null when WeightedIndex::new refuses the weights.
+    function sampleWeightedIndex(weights, seed) {
+        let total = weights[0];
+        if (!(total >= 0)) return null;
+        const cumulative = [];
+        for (let i = 1; i < weights.length; i++) {
+            if (!(weights[i] >= 0)) return null;
+            cumulative.push(total);
+            total = f32(total + weights[i]);
+        }
+        if (total === 0) return null;
+        const maxRand = f32(1 - 2 ** -23);
+        let scale = total;
+        while (f32(scale * maxRand) >= total) scale = nextDownF32(scale);
+        const chosen = f32((seededRng(seed).nextU32() >>> 9) / 8388608 * scale);
+        let index = 0;
+        while (index < cumulative.length && cumulative[index] <= chosen) index++;
+        return index;
+    }
+
+    // days: LOAD_BALANCE_DAYS entries { count, notes } for the days from today, or null.
+    function loadBalancer(days) {
+        // Anki's find_interval: the day in the fuzz range to schedule a card on, weighted
+        // towards quiet days and away from days holding a Sibling; null when it has no say.
+        function findInterval(interval, minimum, maximum, seed, noteId) {
+            if (Math.trunc(interval) > MAX_LOAD_BALANCE_INTERVAL || minimum > MAX_LOAD_BALANCE_INTERVAL) return null;
+            const [before, after] = constrainedFuzzBounds(interval, minimum, maximum);
+            if (days === null) return null;
+
+            const modifiers = new Array(after - before + 1).fill(1);
+            if (noteId !== undefined) {
+                days.forEach((day, siblingDay) => {
+                    if (!day.notes.has(noteId)) return;
+                    SIBLING_MODIFIER_STEPS.forEach((step, i) => {
+                        const target = siblingDay + step - before;
+                        if (target >= 0 && target < modifiers.length) modifiers[target] = f32(modifiers[target] * SIBLING_MODIFIER_RANGE[i]);
+                    });
+                });
+            }
+
+            const weights = modifiers.map((siblingModifier, i) => {
+                const count = days[before + i].count;
+                if (count === 0) return 1;
+                const countWeight = f32(Math.pow(f32(1 / count), f32(2.15)));
+                const inverse = f32(1 / (before + i));
+                const intervalWeight = f32(f32(inverse * inverse) * inverse);
+                return f32(f32(countWeight * intervalWeight) * siblingModifier);
+            });
+            if (seed === null) return null;
+            const picked = sampleWeightedIndex(weights, seed);
+            return picked === null ? null : before + picked;
+        }
+        return { findInterval };
+    }
+
+    // The Deck's balancer, from its Cards as they stand: every Card due in the coming 99
+    // Study days counts toward that day, whatever its queue, as Anki's query does.
+    // Cards: { id, wordId, due }. opts: { minutesWest }.
+    function buildBalancer(cards, nowMs, opts) {
+        const today = timing(nowMs, opts && opts.minutesWest).daysElapsed;
+        let days = null;
+        for (const card of cards) {
+            if (card.due < today || card.due >= today + LOAD_BALANCE_DAYS) continue;
+            if (days === null) days = Array.from({ length: LOAD_BALANCE_DAYS }, () => ({ count: 0, notes: new Set() }));
+            const day = days[card.due - today];
+            day.count++;
+            day.notes.add(card.wordId);
+        }
+        return loadBalancer(days);
+    }
+
+    // ---- Study day and queue (rslib/src/scheduler/queue, decks/limits.rs) ---------------------
+    // A queue Card is a Card plus: wordId (Cards of one Word are Siblings), ord (0 Word
+    // card, 1 Definition card; Anki's template index) and mod (modified time, epoch
+    // seconds; it only breaks ties between same-day reviews, as in Anki).
+    // The Study day's history, per Deck: { day, newStudied, reviewStudied }. Anki's
+    // last_day_studied, new_studied, review_studied; a history of another day counts as empty.
+    // Burying is Anki's: a buried Sibling has queue SchedBuried, and Cards buried on an
+    // earlier Study day than the history's come back (Anki's unbury_on_day_rollover).
+
+    function studyDay(nowMs, minutesWest) { return timing(nowMs, minutesWest).daysElapsed; }
+
+    const FNV_OFFSET = 0xcbf29ce484222325n;
+    const FNV_PRIME = 0x100000001b3n;
+
+    // Anki's fnvhash(a, b): FNV-1a over the native-endian bytes of each i64, as a signed i64.
+    function fnvHash(...values) {
+        let hash = FNV_OFFSET;
+        for (const value of values) {
+            let v = BigInt.asUintN(64, BigInt(value));
+            for (let i = 0; i < 8; i++) {
+                hash = BigInt.asUintN(64, (hash ^ (v & 0xFFn)) * FNV_PRIME);
+                v >>= 8n;
+            }
+        }
+        return BigInt.asIntN(64, hash);
+    }
+
+    // Anki's restore_queue_from_type, for Cards buried on an earlier day.
+    function unburied(card) {
+        if (card.queue !== CardQueue.SchedBuried && card.queue !== CardQueue.UserBuried) return card;
+        let queue;
+        if (card.type === CardType.Learn || card.type === CardType.Relearn) queue = card.due > 1000000000 ? CardQueue.Learn : CardQueue.DayLearn;
+        else queue = card.type === CardType.New ? CardQueue.New : CardQueue.Review;
+        return Object.assign({}, card, { queue });
+    }
+
+    // Anki's Intersperser: evenly mixes two lists, the longer one first.
+    function intersperse(one, two) {
+        const out = [];
+        const ratio = f32(f32(one.length + 1) / f32(two.length + 1));
+        let i = 0;
+        let j = 0;
+        while (i < one.length || j < two.length) {
+            if (i < one.length && j < two.length) {
+                if (f32(f32(j + 1) * ratio) < i + 1) out.push(two[j++]); else out.push(one[i++]);
+            } else if (i < one.length) out.push(one[i++]);
+            else out.push(two[j++]);
+        }
+        return out;
+    }
+
+    // Anki's merge_day_learning and merge_new: `mix` says where `second` goes.
+    function mixWith(first, second, mix) {
+        if (mix === ReviewMix.AfterReviews) return first.concat(second);
+        if (mix === ReviewMix.BeforeReviews) return second.concat(first);
+        return intersperse(first, second);
+    }
+
+    // The Study day's queue for a Deck, in the order Anki presents it: intraday learning
+    // that is due, then reviews, interday learning and new Cards mixed, then intraday
+    // learning inside the learn-ahead limit. cards: queue Cards; history: as above.
+    // opts: { minutesWest, config } (config overrides DEFAULT_OPTIONS' queue fields).
+    // Returns { counts: { new, learning, due }, entries: [{ id, kind }] }, kind being
+    // 'new', 'learning' or 'review'.
+    function buildQueue(cards, history, nowMs, opts) {
+        const o = Object.assign({}, DEFAULT_OPTIONS, opts && opts.config);
+        const t = timing(nowMs, opts && opts.minutesWest);
+        const sameDay = Boolean(history) && history.day === t.daysElapsed;
+        const newStudied = sameDay ? history.newStudied : 0;
+        const reviewStudied = sameDay ? history.reviewStudied : 0;
+        if (!sameDay) cards = cards.map(unburied);
+
+        // RemainingLimits::new_for_normal_deck_v3, new cards counting against the review limit.
+        let reviewLimit = o.reviewsPerDay - reviewStudied - newStudied;
+        let newLimit = Math.min(o.newPerDay - newStudied, reviewLimit);
+        reviewLimit = Math.max(reviewLimit, 0);
+        newLimit = Math.max(newLimit, 0);
+
+        // get_and_update_bury_mode_for_note: a Card is buried when a Sibling was gathered first.
+        const seen = new Set();
+        const siblingSeen = (card) => {
+            const key = card.wordId === undefined ? 'card:' + card.id : 'word:' + card.wordId;
+            const had = seen.has(key);
+            seen.add(key);
+            return had;
+        };
+
+        const intraday = [];
+        for (const card of cards) {
+            if ((card.queue === CardQueue.Learn || card.queue === 4) && card.due <= t.nextDayAt) {
+                siblingSeen(card);
+                intraday.push(card);
+            }
+        }
+
+        const gatherDue = (queue, buries) => {
+            const due = cards.filter((c) => c.queue === queue && c.due <= t.daysElapsed)
+                .map((c) => ({ card: c, hash: fnvHash(c.id, c.mod || 0) }))
+                .sort((a, b) => (a.card.due - b.card.due) || (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0));
+            const gathered = [];
+            for (const { card } of due) {
+                if (reviewLimit === 0) break;
+                if (siblingSeen(card) && buries) continue;
+                gathered.push(card);
+                reviewLimit = Math.max(reviewLimit - 1, 0);
+                newLimit = Math.min(newLimit, reviewLimit);
+            }
+            return gathered;
+        };
+        const dayLearning = reviewLimit === 0 ? [] : gatherDue(CardQueue.DayLearn, o.buryInterdayLearning);
+        const reviews = reviewLimit === 0 ? [] : gatherDue(CardQueue.Review, o.buryReviews);
+
+        // NewCardGatherPriority::Deck on one Deck: by position, then template.
+        const newCards = [];
+        const byPosition = cards.filter((c) => c.queue === CardQueue.New)
+            .sort((a, b) => (a.due - b.due) || ((a.ord || 0) - (b.ord || 0)));
+        for (const card of byPosition) {
+            if (newLimit === 0) break;
+            if (siblingSeen(card) && o.buryNew) continue;
+            newCards.push(card);
+            newLimit--;
+        }
+        // NewCardSortOrder::Template: stable, so gathered order breaks ties.
+        newCards.sort((a, b) => (a.ord || 0) - (b.ord || 0));
+
+        const learnCutoff = t.nowSecs + o.learnAheadSecs;
+        const learning = intraday.slice().sort((a, b) => ((a.reps === 0) - (b.reps === 0)) || (a.due - b.due));
+        const entry = (kind) => (card) => ({ id: card.id, kind });
+        const main = mixWith(
+            mixWith(reviews.map(entry('review')), dayLearning.map(entry('learning')), o.interdayLearningMix),
+            newCards.map(entry('new')), o.newMix);
+
+        return {
+            counts: {
+                new: newCards.length,
+                learning: learning.filter((c) => c.due <= learnCutoff).length + dayLearning.length,
+                due: reviews.length,
+            },
+            entries: [].concat(
+                learning.filter((c) => c.due <= t.nowSecs).map(entry('learning')),
+                main,
+                learning.filter((c) => c.due > t.nowSecs && c.due <= learnCutoff).map(entry('learning'))),
+        };
+    }
+
+    // Grade a Card in a Deck: Anki's answer_card_inner without the review log. Answers
+    // the Card, adds it to the Study day's history (a new Card to newStudied, a review or
+    // interday learning Card to reviewStudied) and buries its new and review Siblings.
+    // cards: all the Deck's queue Cards; opts: as for answerCard (balancer included).
+    // Returns { cards, history, undo }: cards are the Cards that changed (the answered one
+    // first, then buried Siblings, and Cards unburied by a new Study day), history the
+    // new history; undo { cards, history } is what Undo writes back to restore it exactly.
+    function gradeCard(cards, history, cardId, grade, nowMs, opts) {
+        const o = DEFAULT_OPTIONS;
+        const today = timing(nowMs, opts && opts.minutesWest).daysElapsed;
+        const sameDay = Boolean(history) && history.day === today;
+        const view = sameDay ? cards : cards.map(unburied);
+        const original = view.find((c) => String(c.id) === String(cardId));
+        if (!original) throw new Error('unknown card ' + cardId);
+
+        const changed = new Map();
+        view.forEach((c, i) => { if (c !== cards[i]) changed.set(String(c.id), c); });
+        const answered = answerCard(original, grade, nowMs, opts);
+        changed.delete(String(original.id));
+
+        const order = { [CardQueue.Learn]: 0, 4: 0, [CardQueue.DayLearn]: 1, [CardQueue.Review]: 2, [CardQueue.New]: 3 }[original.queue];
+        const buryNew = o.buryNew;
+        const buryReviews = o.buryReviews && order <= 2;
+        const buryDayLearning = o.buryInterdayLearning && order <= 1;
+        for (const c of view) {
+            if (c === original || original.wordId === undefined || c.wordId !== original.wordId) continue;
+            if ((buryNew && c.queue === CardQueue.New) || (buryReviews && c.queue === CardQueue.Review)
+                || (buryDayLearning && c.queue === CardQueue.DayLearn)) {
+                changed.set(String(c.id), Object.assign({}, c, { queue: CardQueue.SchedBuried }));
+            }
+        }
+
+        const before = sameDay ? history : { day: today, newStudied: 0, reviewStudied: 0 };
+        const after = {
+            day: today,
+            newStudied: before.newStudied + (original.queue === CardQueue.New ? 1 : 0),
+            reviewStudied: before.reviewStudied + (original.queue === CardQueue.Review || original.queue === CardQueue.DayLearn ? 1 : 0),
+        };
+        const out = [answered].concat(Array.from(changed.values()));
+        const stored = new Map(cards.map((c) => [String(c.id), c]));
+        return { cards: out, history: after, undo: { cards: out.map((c) => stored.get(String(c.id))), history: history || null } };
+    }
+
     // ---- Exports ----------------------------------------------------------------------------
 
     const Scheduler = {
-        CardType, CardQueue, Grade, DEFAULT_OPTIONS,
+        CardType, CardQueue, Grade, ReviewMix, DEFAULT_OPTIONS,
         newCard, answerCard, nextIntervals, timing,
+        studyDay, buildQueue, gradeCard, buildBalancer,
         // For the Node test seam: Anki's internals under test.
         internals: {
             stateContext, learningSteps, maybeRoundInDays, nextStates, passingReviewIntervals, withReviewFuzz,
             constrainedFuzzBounds, answerButtonTime, answerButtonTimeCollapsible,
-            pcg32, chacha12Rng, seededRng, randomUnitF32, randomRangeU32, fuzzSeed, learningIvlWithFuzz,
+            fnvHash, intersperse, sampleWeightedIndex, pcg32, chacha12Rng, seededRng, randomUnitF32, randomRangeU32, fuzzSeed, learningIvlWithFuzz,
         },
     };
 
