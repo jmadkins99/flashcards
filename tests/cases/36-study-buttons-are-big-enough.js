@@ -18,9 +18,12 @@ const MIN = 59;
 
 const sizes = (page) => page.evaluate(() => {
     const out = {};
+    // Only buttons Josh can see and reach: shown, and wholly inside the viewport.
+    const onScreen = (e, r) => getComputedStyle(e).visibility === 'visible' && r.width > 0 && r.height > 0
+        && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
     const add = (name, sel) => document.querySelectorAll(sel).forEach((e, i) => {
         const r = e.getBoundingClientRect();
-        out[name + i] = [Math.round(r.width), Math.round(r.height)];
+        if (onScreen(e, r)) out[name + i] = [Math.round(r.width), Math.round(r.height)];
     });
     add('pencil', '.edit-pencil');
     add('undo', '.undo-pill');

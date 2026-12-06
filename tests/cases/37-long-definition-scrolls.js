@@ -45,7 +45,14 @@ const geometry = (page) => page.evaluate(() => {
         await addDeck(page, 'Vocab', 'one');
         await waitFor(page, 'every Definition', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));
         await openDeck(page, 'Vocab');
-        // Whichever Card is first, get to the face that shows the Definition.
+        // Whichever Card is first, get to the face that shows the Definition. The Word
+        // fits, so wherever it shows it keeps its normal 34px.
+        const wordSize = () => page.evaluate(() => {
+            const el = document.querySelector('.study-word');
+            return el && getComputedStyle(el).fontSize;
+        });
+        const wordFirst = await wordSize();
+        if (wordFirst) eq(wordFirst, '34px', 'a Word that fits keeps its normal size');
         if (!(await page.evaluate(() => !!document.querySelector('.study-definition')))) {
             await touchDrag(page, '.study-side-label', 0, -180, 'end');
             await waitFor(page, 'the Definition', () => !!document.querySelector('.study-definition'));
@@ -71,6 +78,9 @@ const geometry = (page) => page.evaluate(() => {
             const card = document.querySelector('.study-card:not(.leaving)');
             return card.dataset.cardId !== id || card.querySelectorAll('.grade-hint').length !== before;
         }, id, before);
+
+        // A Card that opened on the Definition shows its Word once flipped.
+        if (!wordFirst) eq(await wordSize(), '34px', 'a Word that fits keeps its normal size');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: a long Definition scrolls and the swipe still works.');
