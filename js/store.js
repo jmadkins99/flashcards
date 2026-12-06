@@ -4,17 +4,25 @@
         // (definition null, fetchStatus 'pending') until one is fetched, and is
         // a Failed word (fetchStatus 'failed') when the dictionary doesn't know
         // it. A Word with a Definition has exactly two Cards, starting as Anki's
-        // new Card: { id, wordId, side: 'word' | 'definition', type, queue, due,
-        // interval, ease, reps, lapses, remainingSteps, modified }, both with
-        // due = the Word's position. Deleting a Deck or a Word leaves a tombstone
+        // new Card as the Scheduler stores it: { id (a digit string, which seeds
+        // fuzz), wordId, ord (0 Word card, 1 Definition card), type, queue, due,
+        // interval, easeFactor, reps, lapses, remainingSteps, modified }, both
+        // with due = the Word's position. Each Deck also keeps the Study day's
+        // history { day, newStudied, reviewStudied } and the Store remembers
+        // which Deck the Flashcards tab has open. Deleting a Deck or a Word leaves a tombstone
         // { id, kind: 'deck' | 'word', deleted } so that sync can make the
         // deletion stick.
-        const NEW_CARDS_PER_DAY = 20;
-
         const Store = (() => {
             const listeners = new Set();
             const read = (key) => JSON.parse(storage.getItem(key) || '[]');
-            let state = { decks: read('decks'), words: read('words'), cards: read('cards'), tombstones: read('tombstones') };
+            let state = {
+                decks: read('decks'), words: read('words'), cards: read('cards'), tombstones: read('tombstones'),
+                histories: JSON.parse(storage.getItem('histories') || '{}'),
+                openDeckId: JSON.parse(storage.getItem('openDeck') || 'null'),
+            };
+            // What Undo writes back for the last Grade: { deckId, cards, history }.
+            // Kept in memory only.
+            let lastUndo = null;
 
             const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
@@ -24,6 +32,8 @@
                 storage.setItem('words', JSON.stringify(state.words));
                 storage.setItem('cards', JSON.stringify(state.cards));
                 storage.setItem('tombstones', JSON.stringify(state.tombstones));
+                storage.setItem('histories', JSON.stringify(state.histories));
+                storage.setItem('openDeck', JSON.stringify(state.openDeckId));
                 listeners.forEach((listener) => listener());
             }
 
@@ -91,7 +101,10 @@
                     { id: deckId, kind: 'deck', deleted },
                     ...[...gone].map((id) => ({ id, kind: 'word', deleted })),
                 ];
+                const { [deckId]: removed, ...histories } = state.histories;
                 commit({
+                    histories,
+                    openDeckId: state.openDeckId === deckId ? null : state.openDeckId,
                     decks: state.decks.filter((d) => d.id !== deckId),
                     words: state.words.filter((w) => w.deckId !== deckId),
                     cards: state.cards.filter((c) => !gone.has(c.wordId)),
@@ -99,9 +112,10 @@
                 });
             }
 
-            const newCard = (word, side) => ({
-                id: newId(), wordId: word.id, side, type: 0, queue: 0, due: word.position,
-                interval: 0, ease: 0, reps: 0, lapses: 0, remainingSteps: 0, modified: Date.now(),
+            // A digit string, since Anki's fuzz seed is the Card's integer id.
+            const newCardId = () => String(BigInt(Date.now()) * 1000000n + BigInt(Math.floor(Math.random() * 1000000)));
+            const newCard = (word, ord) => ({
+                ...Scheduler.newCard(newCardId(), word.position), wordId: word.id, ord, modified: Date.now(),
             });
 
             const isPending = (word) => !!word && word.fetchStatus === 'pending';
@@ -121,7 +135,7 @@
                 const words = state.words.map((w) => w.id !== wordId ? w :
                     { ...w, definition, fetchStatus: 'done', modified: now });
                 const word = words.find((w) => w.id === wordId);
-                commit({ ...state, words, cards: [...state.cards, newCard(word, 'word'), newCard(word, 'definition')] });
+                commit({ ...state, words, cards: [...state.cards, newCard(word, 0), newCard(word, 1)] });
             }
 
             // Makes a waiting Word a Failed word, with no Cards.
@@ -132,14 +146,68 @@
                 commit({ ...state, words });
             }
 
-            // The Deck row's counts. Only Words with Definitions have Cards, so
-            // waiting and Failed words are left out. Nothing can be studied yet, so
-            // Learning and Due are 0 until the Scheduler's counts replace this.
-            function deckCounts(deckId) {
+            // The Scheduler reads a Card's modified time in epoch seconds as `mod`.
+            const toScheduler = (card) => ({ ...card, mod: Math.floor(card.modified / 1000) });
+            const fromScheduler = ({ mod, ...card }, modified) => ({ ...card, modified });
+
+            // The Deck's Cards. Only Words with Definitions have Cards, so waiting
+            // and Failed words are left out.
+            function deckCards(deckId) {
                 const wordIds = new Set(state.words.filter((w) => w.deckId === deckId).map((w) => w.id));
-                const fresh = state.cards.filter((c) => wordIds.has(c.wordId) && c.queue === 0).length;
-                return { new: Math.min(fresh, NEW_CARDS_PER_DAY), learning: 0, due: 0 };
+                return state.cards.filter((c) => wordIds.has(c.wordId)).map(toScheduler);
             }
+
+            // The Study day's queue for a Deck at `now` (epoch ms): the Scheduler's
+            // counts, the Card to show with its four next intervals (null when
+            // nothing is due), when the next learning Card is due today if none
+            // can be shown yet, and `boundaryMs`, the next moment the queue can
+            // change by itself: that Card coming within the learn-ahead limit, or
+            // the 4 AM rollover.
+            function studyQueue(deckId, now) {
+                const cards = deckCards(deckId);
+                const queue = Scheduler.buildQueue(cards, state.histories[deckId], now);
+                const top = queue.entries.length ? cards.find((c) => c.id === queue.entries[0].id) : null;
+                const result = { counts: queue.counts, card: null, nextLearningMs: null, boundaryMs: 0 };
+                const { nowSecs, nextDayAt } = Scheduler.timing(now);
+                const cutoff = nowSecs + Scheduler.DEFAULT_OPTIONS.learnAheadSecs;
+                const later = cards.filter((c) => c.queue === Scheduler.CardQueue.Learn && c.due > cutoff && c.due <= nextDayAt)
+                    .map((c) => c.due);
+                const nextLearn = later.length ? Math.min(...later) : null;
+                result.boundaryMs = Math.min(nextDayAt, nextLearn === null ? Infinity : nextLearn - Scheduler.DEFAULT_OPTIONS.learnAheadSecs) * 1000;
+                if (top) {
+                    const word = state.words.find((w) => w.id === top.wordId);
+                    const intervals = Scheduler.nextIntervals(top, now, { balancer: Scheduler.buildBalancer(cards, now) });
+                    const [front, back] = top.ord === 0 ? [word.text, word.definition] : [word.definition, word.text];
+                    result.card = { id: top.id, ord: top.ord, front, back, intervals };
+                } else if (nextLearn !== null) {
+                    result.nextLearningMs = nextLearn * 1000;
+                }
+                return result;
+            }
+
+            // The Deck row's New, Learning and Due counts.
+            const deckCounts = (deckId) => studyQueue(deckId, Date.now()).counts;
+
+            // Grades a Deck's Card with 1 Again, 2 Hard, 3 Good or 4 Easy at `now`,
+            // and keeps what Undo needs to take it back.
+            function grade(deckId, cardId, gradeNumber, now) {
+                const cards = deckCards(deckId);
+                const history = state.histories[deckId] || null;
+                const graded = Scheduler.gradeCard(cards, history, cardId, gradeNumber, now, { balancer: Scheduler.buildBalancer(cards, now) });
+                const changed = new Map(graded.cards.map((c) => [c.id, fromScheduler(c, now)]));
+                lastUndo = {
+                    deckId, history,
+                    cards: graded.cards.map((c) => state.cards.find((s) => s.id === c.id)),
+                };
+                commit({
+                    ...state,
+                    cards: state.cards.map((c) => changed.get(c.id) || c),
+                    histories: { ...state.histories, [deckId]: graded.history },
+                });
+            }
+
+            // Opens a Deck on the Flashcards tab, which remembers it.
+            const openDeck = (deckId) => commit({ ...state, openDeckId: deckId });
 
             return {
                 getState: () => state,
@@ -152,5 +220,9 @@
                 setDefinition,
                 setFailed,
                 deckCounts,
+                studyQueue,
+                grade,
+                openDeck,
+                getUndo: () => lastUndo,
             };
         })();

@@ -1,5 +1,5 @@
         // The Decks tab: the Add deck button, then the Decks alphabetically.
-        function DecksTab() {
+        function DecksTab({ onOpenDeck }) {
             const { useState, useEffect } = React;
             const [state, setState] = useState(Store.getState());
             const [adding, setAdding] = useState(false);
@@ -43,7 +43,11 @@
                         const counts = Store.deckCounts(deck.id);
                         return (
                             <div className="deck-row" key={deck.id}>
-                                <div className="deck-row-main">
+                                <div
+                                    className="deck-row-main"
+                                    role="button"
+                                    onClick={() => { Store.openDeck(deck.id); onOpenDeck(); }}
+                                >
                                     <div className="deck-name">{deck.name}</div>
                                     <div className="deck-counts">
                                         New {counts.new} · Learning {counts.learning} · Due {counts.due}

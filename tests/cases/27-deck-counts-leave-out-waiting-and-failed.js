@@ -28,7 +28,7 @@ const { addDeck, deckCounts, storedWordRecords, appErrors } = require('../lib/de
         await open();
         await addDeck(page, 'Vocab', 'ok1\nok2\ngone\nwaiting');
         await waitFor(page, 'the fetch to reach the waiting Word', () => JSON.parse(storage.getItem('words')).filter((w) => w.fetchStatus === 'done' || w.fetchStatus === 'failed').length === 3);
-        eq(await deckCounts(page, 'Vocab'), 'New 4 · Learning 0 · Due 0', 'two Words with Definitions make four new Cards');
+        eq(await deckCounts(page, 'Vocab'), 'New 2 · Learning 0 · Due 0', 'two Words with Definitions make two new Cards today, their Siblings waiting');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: Deck row counts leave out waiting and Failed words.');
