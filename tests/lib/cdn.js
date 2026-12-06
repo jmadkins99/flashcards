@@ -20,6 +20,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const { answer, DICTIONARY_HOST } = require('./dictionary');
+
 const NODE_MODULES = path.join(__dirname, '..', 'node_modules');
 
 // Keyed by "hostname + pathname", so a version drift in
@@ -57,6 +59,7 @@ async function installCdnShim(page) {
     page.on('request', req => {
         let url;
         try { url = new URL(req.url()); } catch (_) { return req.continue(); }
+        if (url.hostname === DICTIONARY_HOST) return answer(page, req, url);
         if (!CDN_HOSTS.has(url.hostname)) return req.continue();
 
         const rel = CDN_MAP[url.hostname + url.pathname];

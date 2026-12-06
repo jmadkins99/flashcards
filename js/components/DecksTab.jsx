@@ -23,9 +23,17 @@
                         onClick={() => { setNotice(''); setAdding(true); }}
                     >Add deck</button>
                     {notice && <div className="deck-notice">{notice}</div>}
-                    {decks.map((deck) => (
-                        <div className="deck-row" key={deck.id}>{deck.name}</div>
-                    ))}
+                    {decks.map((deck) => {
+                        const counts = Store.deckCounts(deck.id);
+                        return (
+                            <div className="deck-row" key={deck.id}>
+                                <div className="deck-name">{deck.name}</div>
+                                <div className="deck-counts">
+                                    New {counts.new} · Learning {counts.learning} · Due {counts.due}
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             );
         }
