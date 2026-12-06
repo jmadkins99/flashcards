@@ -1,10 +1,12 @@
 // Cloud sync against the Firebase emulators (run by cases/80, inside
 // `firebase emulators:exec`). Two devices (two browser contexts, each with its
 // own localStorage) sign in as the owner's Google account:
-// - Decks made before signing in are uploaded on first sign-in, as one
-//   schedule document plus Word chunks of about 500 Words;
+// - Decks made before signing in are uploaded on first sign-in, as a Deck
+//   document (name, history), Word chunks of about 500 Words and schedule
+//   chunks holding those Words' Cards (a 1,001-Word Deck, 2,002 Cards);
 // - the second device gets them, and a Grade on the first shows up on the
-//   second without a reload, rewriting only the schedule document;
+//   second without a reload, rewriting only the schedule chunk holding the
+//   Card and the Deck document;
 // - Sign out in Settings reloads the page and the Decks stay on the device;
 // - the rules let only the owner's account in, and only to the documents the
 //   app uses, and refuse a write whose base is not the cloud's current rev.
@@ -20,15 +22,16 @@ const { openDeck, flip, swipeDirection, waitForOtherCard, shown } = require('../
 const OWNER_EMAIL = 'clowdmail@gmail.com';
 const DECK = 'deck1';
 const WORDS = 1001; // positions 0..1000: three chunks of up to 500
+const CARDS = WORDS * 2;
 
-// The pre-sign-in state: one Deck of 1001 Words, three of them with Cards.
+// The pre-sign-in state: one Deck of 1001 defined Words, both Cards each.
 function seed() {
     if (localStorage.getItem('flashcards-local:decks')) return;
     const words = [];
     const cards = [];
     for (let p = 0; p < 1001; p++) {
         words.push({ id: 'w' + p, deckId: 'deck1', text: 'word' + p, definition: 'n. meaning ' + p, fetchStatus: 'done', position: p, modified: 1 });
-        if (p < 3) {
+        {
             for (const ord of [0, 1]) {
                 cards.push({ id: '10000000000000000' + p + ord, wordId: 'w' + p, ord, type: 0, queue: 0, due: p, interval: 0,
                     easeFactor: 0, reps: 0, lapses: 0, remainingSteps: 0, modified: 1 });
@@ -39,6 +42,8 @@ function seed() {
     localStorage.setItem('flashcards-local:words', JSON.stringify(words));
     localStorage.setItem('flashcards-local:cards', JSON.stringify(cards));
 }
+const NEW0 = 'New 20 · Learning 0 · Due 0'; // the daily limit
+const NEW1 = 'New 19 · Learning 1 · Due 0';
 const optIn = () => localStorage.setItem('flashcards.firebaseDev', 'true');
 
 const googleSignIn = (page, sub, email) => page.evaluate((sub, email) => firebase.auth().signInWithCredential(
@@ -81,7 +86,7 @@ async function device(server, browser) {
         const buttons = () => pageA.evaluate(() => Array.from(document.querySelectorAll('.modal .modal-btn')).map((b) => b.textContent.trim()));
         await waitFor(pageA, 'Sign in', () => document.querySelectorAll('.modal .modal-btn').length === 2);
         eq(await buttons(), ['Sign in with Google', 'Close'], 'Settings offers Sign in with Google');
-        eq(await deckCounts(pageA, 'Vocab'), 'New 3 · Learning 0 · Due 0', 'the local Deck is there');
+        eq(await deckCounts(pageA, 'Vocab'), NEW0, 'the local Deck is there');
 
         // Signing in reloads the page (the popup's own step can't run headless:
         // the credential is the emulator's fake Google account).
@@ -94,19 +99,31 @@ async function device(server, browser) {
         eq(await buttons(), ['Sign out', 'Close'], 'Settings offers Sign out');
         await tap(pageA, '.modal .modal-btn', { text: 'Close' });
 
-        // First sign-in: the Deck goes up as a schedule document and three Word chunks.
-        await waitCloud(pageA, 'the schedule document', 'decks/' + DECK, 'true');
-        const schedule = await cloud(pageA, 'decks/' + DECK);
-        eq([schedule.name, schedule.nextPosition, Object.keys(schedule.cards).length, 'words' in schedule], ['Vocab', WORDS, 6, false],
-            'the schedule document holds the Deck and its Cards, no Words');
+        // First sign-in: the Deck goes up as a Deck document, three Word chunks and
+        // three schedule chunks, each Card packed into one field.
+        await waitCloud(pageA, 'the Deck document', 'decks/' + DECK, 'true');
+        const deckDoc = await cloud(pageA, 'decks/' + DECK);
+        eq([deckDoc.name, deckDoc.nextPosition, 'cards' in deckDoc, 'words' in deckDoc], ['Vocab', WORDS, false, false],
+            'the Deck document holds the name and no Cards or Words');
         const chunkSizes = [];
+        const cardSizes = [];
         for (let n = 0; n < 3; n++) {
             await waitCloud(pageA, 'chunk ' + n, 'chunks/' + DECK + '-' + n, 'true');
             chunkSizes.push((await cloud(pageA, 'chunks/' + DECK + '-' + n)).words.length);
+            await waitCloud(pageA, 'schedule chunk ' + n, 'schedules/' + DECK + '-' + n, 'true');
+            const sched = await cloud(pageA, 'schedules/' + DECK + '-' + n);
+            eq(typeof sched.cards, 'string', 'the Cards are packed into one field');
+            cardSizes.push(Object.keys(JSON.parse(sched.cards)).length);
         }
         eq(chunkSizes, [500, 500, 1], 'Words go up in chunks of about 500');
-        const chunkRevs = [];
-        for (let n = 0; n < 3; n++) chunkRevs.push((await cloud(pageA, 'chunks/' + DECK + '-' + n)).rev);
+        eq(cardSizes, [1000, 1000, 2], 'and their Cards in schedule chunks that line up with them');
+        const revsOf = async (kind) => {
+            const revs = [];
+            for (let n = 0; n < 3; n++) revs.push((await cloud(pageA, kind + '/' + DECK + '-' + n)).rev);
+            return revs;
+        };
+        const chunkRevs = await revsOf('chunks');
+        const scheduleRevs = await revsOf('schedules');
 
         // B: the same account on a second device, with nothing local.
         const { page: pageB, errors: errorsB } = await device(server, browserB);
@@ -114,10 +131,11 @@ async function device(server, browser) {
         await googleSignIn(pageB, 'owner-sub', OWNER_EMAIL);
         await pageB.reload({ waitUntil: 'load' });
         await waitForApp(pageB);
-        await waitFor(pageB, "A's Deck with its Words", () => document.querySelectorAll('.deck-row').length === 1
-            && JSON.parse(storage.getItem('words')).length === 1001);
-        eq(await deckCounts(pageB, 'Vocab'), 'New 3 · Learning 0 · Due 0', 'B has the Deck, with its Cards');
+        await waitFor(pageB, "A's Deck with its Words and Cards", () => document.querySelectorAll('.deck-row').length === 1
+            && JSON.parse(storage.getItem('words')).length === 1001 && JSON.parse(storage.getItem('cards')).length === 2002);
+        eq(await deckCounts(pageB, 'Vocab'), NEW0, 'B has the Deck, with its Cards');
         eq(await pageB.evaluate(() => JSON.parse(storage.getItem('words')).length), WORDS, 'and every Word, mirrored in localStorage');
+        eq(await pageB.evaluate(() => JSON.parse(storage.getItem('cards')).length), CARDS, 'and every Card');
 
         // A Grade on A reaches B without a reload, and rewrites only the schedule document.
         await openDeck(pageA, 'Vocab');
@@ -126,12 +144,19 @@ async function device(server, browser) {
         await swipeDirection(pageA, 'right'); // Good
         await waitForOtherCard(pageA, before.id);
         await waitFor(pageB, 'the Grade on B', () => document.querySelector('.deck-counts').textContent.includes('Learning 1'));
-        eq(await deckCounts(pageB, 'Vocab'), 'New 2 · Learning 1 · Due 0', "A's Grade shows on B without a reload");
+        eq(await deckCounts(pageB, 'Vocab'), NEW1, "A's Grade shows on B without a reload");
+        const graded = (await pageA.evaluate((id) => {
+            const c = JSON.parse(storage.getItem('cards')).find((x) => x.id === id);
+            return JSON.parse(storage.getItem('words')).find((w) => w.id === c.wordId).position;
+        }, before.id));
+        const gradedChunk = Math.floor(graded / 500);
+        await waitCloud(pageA, 'the Deck document rewritten', 'decks/' + DECK, 'd.rev !== "' + deckDoc.rev + '"');
         const after = await cloud(pageA, 'decks/' + DECK);
-        ok(after.rev !== schedule.rev, 'the Grade rewrote the schedule document');
-        const revsAfter = [];
-        for (let n = 0; n < 3; n++) revsAfter.push((await cloud(pageA, 'chunks/' + DECK + '-' + n)).rev);
-        eq(revsAfter, chunkRevs, 'and no Word chunk');
+        ok(after.rev !== deckDoc.rev, "the Grade rewrote the Deck document (the Study day's counts)");
+        const scheduleRevsAfter = await revsOf('schedules');
+        eq(scheduleRevsAfter.map((r, n) => r !== scheduleRevs[n]), [0, 1, 2].map((n) => n === gradedChunk),
+            'and only the schedule chunk holding the Card');
+        eq(await revsOf('chunks'), chunkRevs, 'and no Word chunk');
 
         // Sign out: the page reloads, the Deck stays, Sign in is offered again.
         await pageB.evaluate(() => { window.__before = 1; });
@@ -140,7 +165,7 @@ async function device(server, browser) {
         await waitFor(pageB, 'the reload', () => window.__before === undefined);
         await waitForApp(pageB);
         eq(await pageB.evaluate(() => cloudSync.ready), 'signed-out', 'signed out after Sign out');
-        eq(await deckCounts(pageB, 'Vocab'), 'New 2 · Learning 1 · Due 0', 'the Deck stays on the device');
+        eq(await deckCounts(pageB, 'Vocab'), NEW1, 'the Deck stays on the device');
 
         // The rules: only the owner's account, only the documents the app uses,
         // and only a write based on the cloud's current rev.
@@ -151,6 +176,7 @@ async function device(server, browser) {
         eq(await set(own('decks/' + DECK), { name: 'x', rev: 'r1', base: 'not-the-current-rev' }), 'permission-denied', 'a write on a stale base is refused');
         eq(await set(own('decks/' + DECK), { name: 'x', rev: 'r1' }), 'permission-denied', 'a write with no base is refused');
         eq(await set(own('decks/' + DECK), { name: 'Vocab', rev: 'r1', base: after.rev }), 'allowed', 'a write on the current rev goes through');
+        eq(await set(own('schedules/' + DECK + '-0'), { deckId: DECK, chunk: 0, cards: '{}', rev: 'r1', base: 'not-the-current-rev' }), 'permission-denied', 'a schedule chunk write on a stale base is refused');
         eq(await set(own('other/x'), { x: 1 }), 'permission-denied', 'a document the app does not use is refused');
         eq(await set('users/someone-else/decks/d', { rev: 'r' }), 'permission-denied', "another user's documents are refused");
 
