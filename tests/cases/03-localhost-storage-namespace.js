@@ -8,6 +8,7 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
 const { eq } = require('../lib/assert');
+const { addDeck } = require('../lib/decks');
 
 (async () => {
     const server = await start({ root: APP_ROOT });
@@ -18,12 +19,12 @@ const { eq } = require('../lib/assert');
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
 
-        const keys = await page.evaluate(() => {
-            storage.setItem('probe', '1');
-            return { ns: APP_NAMESPACE, all: Object.keys(localStorage) };
-        });
+        // Let the app itself save something, then look at where it went.
+        await addDeck(page, 'Vocab', 'alpha');
+        const keys = await page.evaluate(() => ({ ns: APP_NAMESPACE, all: Object.keys(localStorage) }));
         eq(keys.ns, 'flashcards-local:', 'served from localhost the namespace is the local one');
-        eq(keys.all, ['flashcards-local:probe'], 'the app writes only under the local namespace');
+        eq(keys.all.includes('flashcards-local:decks'), true, 'the app saved its Deck');
+        eq(keys.all.filter((k) => !k.startsWith('flashcards-local:')), [], 'the app writes only under the local namespace');
 
         eq(errors, [], 'no console errors');
         console.log('PASS: local storage namespace is flashcards-local:.');

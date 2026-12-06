@@ -7,7 +7,7 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { dictionary, found } = require('../lib/dictionary');
+const { dictionary, found, trackAsked, waitForAsked } = require('../lib/dictionary');
 const { addDeck, storedWordRecords, appErrors } = require('../lib/decks');
 const { openSettings, tapIn, typeIn, listed } = require('../lib/failed');
 
@@ -18,6 +18,7 @@ const { openSettings, tapIn, typeIn, listed } = require('../lib/failed');
         const page = await browser.newPage();
         const errors = attachConsole(page);
         const fake = dictionary(page);
+        await trackAsked(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         const known = new Set();
@@ -30,10 +31,7 @@ const { openSettings, tapIn, typeIn, listed } = require('../lib/failed');
         await openSettings(page);
 
         await tapIn(page, 'alpha', 'Retry');
-        for (let i = 0; fake.requests.filter((w) => w === 'alpha').length < 2; i++) {
-            if (i > 250) throw new Error('Retry did not ask the dictionary again');
-            await new Promise((r) => setTimeout(r, 20));
-        }
+        await waitForAsked(page, 2, 'alpha');
         await waitFor(page, 'alpha to be Failed again', () => JSON.parse(storage.getItem('words')).filter((w) => w.fetchStatus === 'failed').length === 3);
         eq(fake.requests.filter((w) => w === 'alpha').length, 2, 'Retry asks the dictionary again');
         eq(await listed(page), ['alpha', 'beta', 'gamma'], 'a 404 leaves the word Failed');

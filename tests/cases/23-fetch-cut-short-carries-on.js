@@ -7,7 +7,7 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { dictionary, found } = require('../lib/dictionary');
+const { dictionary, found, trackAsked, waitForAsked } = require('../lib/dictionary');
 const { addDeck, deckCounts, storedWordRecords, appErrors } = require('../lib/decks');
 
 (async () => {
@@ -24,10 +24,11 @@ const { addDeck, deckCounts, storedWordRecords, appErrors } = require('../lib/de
         const statuses = async () => (await storedWordRecords(page)).words
             .sort((a, b) => a.position - b.position).map((w) => w.text + ':' + w.fetchStatus);
 
+        await trackAsked(page);
         fake.respond = () => 'hang';
         await open();
         await addDeck(page, 'Vocab', 'alpha\nbeta');
-        while (fake.requests.length < 1) await new Promise((r) => setTimeout(r, 20));
+        await waitForAsked(page, 1);
         fake.respond = (word) => found(word);
         await open('load');
         await waitFor(page, 'both Words to be fetched', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));

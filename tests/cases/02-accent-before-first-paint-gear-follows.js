@@ -16,33 +16,31 @@ const { eq } = require('../lib/assert');
         const page = await browser.newPage();
         const errors = attachConsole(page);
         await setNow(page, '2026-12-06T12:00:00-07:00');
-        // Remember the accent the moment #root first gets a child.
+        // Sample the accent on every frame from the very first one, and on
+        // every change to <html>'s style, so a flash before React mounts shows.
         await page.evaluateOnNewDocument(() => {
-            new MutationObserver((_, obs) => {
-                const root = document.getElementById('root');
-                if (root && root.childNodes.length) {
-                    window.__accentAtFirstRender = document.documentElement.style.getPropertyValue('--accent');
-                    obs.disconnect();
-                }
-            }).observe(document, { childList: true, subtree: true });
+            const seen = window.__accentSeen = [];
+            const sample = () => seen.push(document.documentElement ? document.documentElement.style.getPropertyValue('--accent') : 'no <html>');
+            new MutationObserver(sample).observe(document, { attributes: true, attributeFilter: ['style'], subtree: true });
+            const frame = () => { sample(); requestAnimationFrame(frame); };
+            requestAnimationFrame(frame);
         });
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
 
-        const seen = await page.evaluate(() => {
-            const palette = window.accentColor.paletteFor(new Date());
-            const rgb = (hex) => 'rgb(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ') + ')';
-            return {
-                expected: palette.accent,
-                atFirstRender: window.__accentAtFirstRender,
-                now: document.documentElement.style.getPropertyValue('--accent'),
-                gear: getComputedStyle(document.querySelector('.settings-btn')).color,
-                gearExpected: rgb(palette.hi),
-            };
-        });
-        eq(seen.atFirstRender, seen.expected, 'the day\'s accent was set before the app first rendered');
-        eq(seen.now, seen.expected, 'the day\'s accent is still the one on <html>');
-        eq(seen.gear, seen.gearExpected, 'the gear is tinted with the day\'s accent');
+        // The day's palette (Plum for 2026-12-06), written out so the case does not
+        // take its expectations from the code under test.
+        const ACCENT = '#49254e';
+        const GEAR = 'rgb(89, 53, 94)'; // Plum's `hi`, #59355e
+        const seen = await page.evaluate(() => ({
+            samples: window.__accentSeen,
+            now: document.documentElement.style.getPropertyValue('--accent'),
+            gear: getComputedStyle(document.querySelector('.settings-btn .settings-gear')).stroke,
+        }));
+        eq(seen.samples.length > 0, true, 'the accent was sampled');
+        eq(Array.from(new Set(seen.samples)), [ACCENT], 'every sample, from the first frame on, was the accent of the day');
+        eq(seen.now, ACCENT, 'the accent of the day is still the one on <html>');
+        eq(seen.gear, GEAR, 'the gear itself is stroked with the hi shade of the day');
 
         eq(errors, [], 'no console errors');
         console.log('PASS: accent applied before first render; gear follows it.');

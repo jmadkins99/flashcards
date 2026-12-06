@@ -8,7 +8,7 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { addDeck, appErrors, storedWordRecords } = require('../lib/decks');
+const { addDeck, appErrors, storedWordRecords, storedWords } = require('../lib/decks');
 const { studyDeck, openSheet, fillSheet, sheetButton, sheetError, sheetOpen, sheetValues } = require('../lib/edit');
 
 (async () => {
@@ -24,6 +24,7 @@ const { studyDeck, openSheet, fillSheet, sheetButton, sheetError, sheetOpen, she
 
         const texts = async () => (await storedWordRecords(page)).words.map((w) => w.text).sort();
         const before = await texts();
+        const vocabBefore = await storedWords(page, 'Vocab');
         await openSheet(page);
         const mine = (await sheetValues(page)).text;
         const other = mine === 'alpha' ? 'BETA' : 'ALPHA';
@@ -38,7 +39,8 @@ const { studyDeck, openSheet, fillSheet, sheetButton, sheetError, sheetOpen, she
         await fillSheet(page, 'shared', (await sheetValues(page)).definition);
         await sheetButton(page, 'Save');
         await waitFor(page, 'the sheet to close', () => !document.querySelector('.modal-overlay'));
-        eq((await texts()).includes('shared'), true, 'the same text in another Deck is allowed');
+        eq(await storedWords(page, 'Vocab'), vocabBefore.map((t) => (t === mine ? 'shared' : t)),
+            'the edited Word in its own Deck now reads the text that is in another Deck');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: a duplicate Word text in the Deck is refused.');
