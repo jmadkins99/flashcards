@@ -1,8 +1,9 @@
 rules_version = '2';
 
 // Only the owner's Google account can read or write, and only the documents
-// the app uses: each Deck's schedule document (users/{uid}/decks/{deckId})
-// and its Word chunks (users/{uid}/chunks/{chunkId}); see ADR 0001. Anyone
+// the app uses: each Deck's document (users/{uid}/decks/{deckId}), its Word
+// chunks (users/{uid}/chunks/{chunkId}) and its schedule chunks
+// (users/{uid}/schedules/{chunkId}); see ADR 0001. Anyone
 // else, signed in or not, gets nothing, so a stranger can't use up the free
 // quota either.
 //
@@ -43,6 +44,13 @@ service cloud.firestore {
 
     // A chunk's id is its Deck's id, a dash and the chunk's number.
     match /users/{userId}/chunks/{chunkId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && !deckDeleted(userId, chunkId.split('-')[0]);
+      allow update: if isOwner(userId) && carriesBase();
+    }
+
+    // A schedule chunk's id is the same, and it follows the same rules.
+    match /users/{userId}/schedules/{chunkId} {
       allow read, delete: if isOwner(userId);
       allow create: if isOwner(userId) && !deckDeleted(userId, chunkId.split('-')[0]);
       allow update: if isOwner(userId) && carriesBase();
