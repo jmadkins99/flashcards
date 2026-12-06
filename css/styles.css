@@ -1,0 +1,295 @@
+        /* The accent family. js/accentColor.js overwrites these on <html> during
+           head parsing, one palette per calendar day. The values here are the
+           original purple, kept as the fallback for the brief moment before that
+           runs and for anything that loads the stylesheet on its own. Only hue
+           rotates between palettes: lightness and chroma are fixed, so these
+           shades always relate to each other exactly as they do here. */
+        :root {
+            --accent: #3a2a5a;       /* active nav pill, header border */
+            --accent-hi: #4a3a6a;    /* the gear */
+            --accent-soft: #5a4a7a;
+            --accent-muted: #6a5a8a;
+            --accent-pale: #8a7aaa;
+            --accent-deep: #2a1a3a;
+            --accent-rgb: 58, 42, 90;
+            /* Gap between neighbouring cards on the swipe rail. Must match
+               DECK_GAP in SwipeRail.jsx. */
+            --deck-gap: 14px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            /* The page itself never scrolls; regions that need to say so
+               themselves: .content and .modal-overlay. */
+            overflow: hidden;
+            overscroll-behavior: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #050510;
+            color: #b8b8d0;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app {
+            /* Glued to the VISUAL viewport, not the layout viewport. iOS pans
+               the visual viewport across the layout viewport when a keyboard
+               opens, which slides a fixed element off the top of what you can
+               see. --vvo is how far iOS has moved the visible area down and
+               --vvh the height left; App.jsx keeps both current. dvh/0px are
+               the fallbacks for first paint. */
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            flex-direction: column;
+            max-width: 100%;
+            height: var(--vvh, 100dvh);
+            transform: translateY(var(--vvo, 0px));
+            will-change: transform;
+        }
+
+        .header {
+            flex: none;
+            background: #0d0d1a;
+            padding: 14px 20px;
+            z-index: 100;
+            border-bottom: 1px solid var(--accent);
+            box-shadow: 0 4px 20px rgba(var(--accent-rgb), 0.2);
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 24px;
+        }
+
+        .wordmark {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+        }
+
+        /* The header gear (SettingsButton.jsx) strokes in currentColor, so
+           color is what tints it with the day's accent. Never below a 44px tap
+           target AS RENDERED: the page opens at initial-scale 0.75, so 44
+           rendered px is 44 / 0.75 = 59 CSS px. */
+        .settings-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 59px;
+            min-width: 59px;
+            padding: 0 14px;
+            background: #1a1a2a;
+            border: 1px solid #2a2a3a;
+            border-radius: 8px;
+            color: var(--accent-hi);
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .settings-gear {
+            display: block;
+            flex: none;
+        }
+
+        .settings-btn:active {
+            transform: scale(0.98);
+        }
+
+        .content {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 16px;
+        }
+
+        .empty-state {
+            margin: auto;
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+            color: #6a6a85;
+            line-height: 1.5;
+        }
+
+        .empty-state p {
+            margin-bottom: 16px;
+        }
+
+        .decks-tab {
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(5, 5, 16, 0.95);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .modal {
+            background: #0d0d1a;
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 400px;
+            width: 100%;
+            border: 1px solid #2a2a3a;
+            max-height: 100%;
+            overflow-y: auto;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        .modal-btn {
+            width: 100%;
+            padding: 12px;
+            background: #1a1a2a;
+            border: 1px solid #2a2a3a;
+            color: #8a8aa0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+        }
+
+        .modal-btn:active {
+            transform: scale(0.98);
+        }
+
+        .modal-btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #b8b8d0;
+        }
+
+        /* ---- The swipe rail stage ---- */
+        .deck-stage {
+            flex: 1;
+            min-height: 0;
+            position: relative;
+            /* Clips the neighbours so they slide in from the screen edge. */
+            overflow: hidden;
+            /* Without this the browser claims the drag and pans the page
+               instead, and the card simply never moves. */
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .deck-rail {
+            position: absolute;
+            inset: 0;
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+
+        .deck-slot {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            display: flex;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .deck-slot[aria-hidden="true"] {
+            pointer-events: none;
+        }
+
+        /* ---- Bottom nav ---- */
+        .bottom-nav {
+            flex: none;
+            z-index: 100;
+            display: flex;
+            gap: 6px;
+            padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+            background: rgba(8, 8, 18, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-top: 1px solid #161624;
+        }
+
+        .bottom-nav-btn {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            padding: 8px 0;
+            border: none;
+            border-radius: 14px;
+            background: transparent;
+            color: #4e4e63;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            transition: color 0.25s ease-out, background 0.25s ease-out;
+        }
+
+        .bottom-nav-btn.active {
+            color: #d8d8ea;
+            background: rgba(var(--accent-rgb), 0.28);
+        }
+
+        .bottom-nav-icon {
+            font-size: 15px;
+            line-height: 1;
+        }
+
+        /* Short screens: reclaim the fixed chrome. */
+        @media (max-height: 780px) {
+            .header { padding: 10px 16px; }
+            .header h1 { font-size: 19px; }
+            .content { padding: 10px 12px; }
+            .bottom-nav { padding: 5px 12px calc(5px + env(safe-area-inset-bottom, 0px)); }
+            .bottom-nav-btn { padding: 6px 0; font-size: 10px; }
+            .bottom-nav-icon { font-size: 13px; }
+        }
+
+        /* Everything above moves with transform and opacity only, so this
+           switches the motion off without changing a single layout. */
+        @media (prefers-reduced-motion: reduce) {
+            .deck-rail,
+            .deck-slot,
+            .bottom-nav-btn {
+                transition: none;
+                animation: none;
+            }
+        }
