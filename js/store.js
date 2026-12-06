@@ -26,8 +26,12 @@
 
             const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
+            // Each Deck's study queue as built, consumed by Grades and dropped by any other change.
+            let queues = {};
+
             function commit(next) {
                 state = next;
+                queues = {};
                 storage.setItem('decks', JSON.stringify(state.decks));
                 storage.setItem('words', JSON.stringify(state.words));
                 storage.setItem('cards', JSON.stringify(state.cards));
@@ -251,6 +255,16 @@
                 return state.cards.filter((c) => wordIds.has(c.wordId)).map(toScheduler);
             }
 
+            // The Deck's study queue: the one kept from the last build, as Grades consumed it,
+            // or a new build when none is kept, the Study day changed or the clock went back.
+            function currentQueue(deckId, cards, now) {
+                const kept = queues[deckId];
+                const fresh = kept && kept.day === Scheduler.studyDay(now) && kept.cutoff * 1000 <= now;
+                const queue = fresh ? Scheduler.refreshQueue(kept, now) : Scheduler.buildQueue(cards, state.histories[deckId], now);
+                queues[deckId] = queue;
+                return queue;
+            }
+
             // The Study day's queue for a Deck at `now` (epoch ms): the Scheduler's
             // counts, the Card to show with its four next intervals (null when
             // nothing is due), when the next learning Card is due today if none
@@ -259,7 +273,7 @@
             // the 4 AM rollover.
             function studyQueue(deckId, now) {
                 const cards = deckCards(deckId);
-                const queue = Scheduler.buildQueue(cards, state.histories[deckId], now);
+                const queue = currentQueue(deckId, cards, now);
                 const top = queue.entries.length ? cards.find((c) => c.id === queue.entries[0].id) : null;
                 const result = { counts: queue.counts, card: null, nextLearningMs: null, boundaryMs: 0 };
                 const { nowSecs, nextDayAt } = Scheduler.timing(now);
@@ -287,7 +301,9 @@
             function grade(deckId, cardId, gradeNumber, now) {
                 const cards = deckCards(deckId);
                 const history = state.histories[deckId] || null;
+                const queue = currentQueue(deckId, cards, now);
                 const graded = Scheduler.gradeCard(cards, history, cardId, gradeNumber, now, { balancer: Scheduler.buildBalancer(cards, now) });
+                const left = Scheduler.answerQueue(queue, graded.cards[0], now);
                 const changed = new Map(graded.cards.map((c) => [c.id, fromScheduler(c, now)]));
                 lastUndo = {
                     deckId, history,
@@ -298,6 +314,7 @@
                     cards: state.cards.map((c) => changed.get(c.id) || c),
                     histories: { ...state.histories, [deckId]: graded.history },
                 });
+                if (left) queues[deckId] = left;
             }
 
             // Takes back the last Grade: the Cards, the Study day's history and any
@@ -314,6 +331,7 @@
 
             // Forgets the last Grade, as when Josh leaves the Deck.
             function clearUndo() {
+                queues = {};
                 if (!lastUndo) return;
                 lastUndo = null;
                 listeners.forEach((listener) => listener());
