@@ -15,7 +15,7 @@ const centerOf = (page, selector) => page.evaluate((selector) => {
 }, selector);
 
 // A finger down on `selector`, dragged by (dx, dy) in steps and then either
-// lifted ('end') or interrupted ('cancel').
+// lifted ('end'), interrupted ('cancel') or left down ('hold', ended by touchCancel).
 async function touchDrag(page, selector, dx, dy, finish) {
     const cdp = await session(page);
     const from = await centerOf(page, selector);
@@ -25,8 +25,14 @@ async function touchDrag(page, selector, dx, dy, finish) {
     for (let i = 1; i <= steps; i++) {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(i, steps) });
     }
-    if (finish === 'cancel') await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    if (finish === 'hold') return;
+    if (finish === 'cancel') await touchCancel(page);
     else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-module.exports = { touchDrag };
+// Interrupts the finger still down after a 'hold' drag.
+async function touchCancel(page) {
+    await (await session(page)).send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+}
+
+module.exports = { touchDrag, touchCancel };

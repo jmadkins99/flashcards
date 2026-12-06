@@ -278,11 +278,14 @@
             color: #d8d8ea;
             white-space: pre-line;
             overflow-wrap: anywhere;
-            /* A long Definition scrolls inside the Card instead of being clipped. */
             min-height: 0;
-            overflow-y: auto;
+            overflow-y: hidden;
             overscroll-behavior: contain;
         }
+
+        /* A long Definition scrolls inside the Card instead of being clipped; only then
+           is the text a scroll container, so swipes over short text reach the stage. */
+        .study-text.scrolls { overflow-y: auto; }
 
         .study-word { font-size: 34px; font-weight: 600; }
         .study-definition { font-size: 18px; line-height: 1.45; }

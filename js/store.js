@@ -306,7 +306,7 @@
                 const left = Scheduler.answerQueue(queue, graded.cards[0], now);
                 const changed = new Map(graded.cards.map((c) => [c.id, fromScheduler(c, now)]));
                 lastUndo = {
-                    deckId, history,
+                    deckId, history, queue,
                     cards: graded.cards.map((c) => state.cards.find((s) => s.id === c.id)),
                 };
                 commit({
@@ -318,15 +318,17 @@
             }
 
             // Takes back the last Grade: the Cards, the Study day's history and any
-            // buried Sibling go back as they were. One level: nothing is left to undo.
+            // buried Sibling go back as they were, and the Card returns to the front of the
+            // queue it left, as in Anki. One level: nothing is left to undo.
             function undo() {
                 if (!lastUndo) return;
-                const { deckId, cards, history } = lastUndo;
+                const { deckId, cards, history, queue } = lastUndo;
                 lastUndo = null;
                 const back = new Map(cards.map((c) => [c.id, c]));
                 const histories = { ...state.histories };
                 if (history) histories[deckId] = history; else delete histories[deckId];
                 commit({ ...state, cards: state.cards.map((c) => back.get(c.id) || c), histories });
+                queues[deckId] = queue;
             }
 
             // Forgets the last Grade, as when Josh leaves the Deck.

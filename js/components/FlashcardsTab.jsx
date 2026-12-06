@@ -25,14 +25,37 @@
             { direction: 'down', key: 'again', name: 'Again', arrow: '↓' },
         ];
 
+        const MIN_TEXT_PX = 14;
+
         // One face of a Card: the Word card shows the Word, the Definition card the
         // Definition, and a Flip shows the other.
         function CardFace({ card, flipped }) {
+            const { useState, useLayoutEffect, useRef } = React;
             const wordSide = (card.ord === 0) !== flipped;
+            // The text shrinks from its normal size down to MIN_TEXT_PX until it fits, and is a
+            // scroll container only if it still overflows then, so a swipe over text that fits
+            // still reaches the stage (a scroll container keeps its own pans).
+            const textRef = useRef(null);
+            const [scrolls, setScrolls] = useState(false);
+            useLayoutEffect(() => {
+                const el = textRef.current;
+                const fit = () => {
+                    el.style.fontSize = '';
+                    let size = parseFloat(getComputedStyle(el).fontSize);
+                    while (el.scrollHeight > el.clientHeight && size > MIN_TEXT_PX) {
+                        size = Math.max(size - 1, MIN_TEXT_PX);
+                        el.style.fontSize = size + 'px';
+                    }
+                    setScrolls(el.scrollHeight > el.clientHeight);
+                };
+                fit();
+                window.addEventListener('resize', fit);
+                return () => window.removeEventListener('resize', fit);
+            }, [card.front, card.back, flipped]);
             return (
                 <>
                     <div className="study-side-label">{wordSide ? 'Word' : 'Definition'}</div>
-                    <div className={'study-text ' + (wordSide ? 'study-word' : 'study-definition')}>
+                    <div ref={textRef} className={'study-text ' + (wordSide ? 'study-word' : 'study-definition') + (scrolls ? ' scrolls' : '')}>
                         {flipped ? card.back : card.front}
                     </div>
                 </>

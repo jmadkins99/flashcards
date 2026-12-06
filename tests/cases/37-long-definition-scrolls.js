@@ -24,6 +24,7 @@ const geometry = (page) => page.evaluate(() => {
     const r = el.getBoundingClientRect();
     return {
         overflowY: getComputedStyle(el).overflowY,
+        fontSize: getComputedStyle(el).fontSize,
         scrolls: el.scrollHeight > el.clientHeight,
         scrollTop: el.scrollTop,
         atEnd: Math.ceil(el.scrollTop + el.clientHeight) >= el.scrollHeight,
@@ -53,6 +54,7 @@ const geometry = (page) => page.evaluate(() => {
 
         const start0 = await geometry(page);
         eq([start0.overflowY, start0.scrolls, start0.inside], ['auto', true, true], 'a long Definition scrolls inside the Card');
+        eq(start0.fontSize, '14px', 'it has shrunk to the 14px minimum first');
         await touchDrag(page, '.study-definition', 0, -300, 'end');
         await waitFor(page, 'the Definition to scroll', () => document.querySelector('.study-definition').scrollTop > 0);
         eq((await shown(page)).id, id, 'scrolling kept the same Card');
