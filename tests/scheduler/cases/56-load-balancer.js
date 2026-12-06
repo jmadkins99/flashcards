@@ -13,7 +13,10 @@ function busyDeck(quietDays, wordId) {
         if (quietDays.includes(d)) continue;
         for (let n = 0; n < 30; n++) cards.push(H.reviewCard(1000 + d * 100 + n, 0, H.TODAY + d));
     }
-    if (wordId !== undefined) cards.push(H.reviewCard(wordId, 1, H.TODAY + quietDays[0]));
+    if (wordId !== undefined) {
+        cards.push(H.reviewCard(wordId, 1, H.TODAY + quietDays[0]));
+        cards.push(H.reviewCard(wordId + 1, 0, H.TODAY + quietDays[1]));
+    }
     return cards;
 }
 
@@ -46,9 +49,10 @@ module.exports = async function () {
 
     // Intervals over 90 days skip the balancer
     assert.strictEqual(balancer.findInterval(120, 110, 130, 1n, 1), null);
+    assert.strictEqual(balancer.findInterval(91, 89, 93, 1n, 1), null);
 
-    // A Sibling due on a day makes that day and its neighbours less likely: with two equally
-    // quiet days, the one holding the Sibling is avoided
+    // A Sibling due on a day makes that day and its neighbours less likely: with two days holding
+    // one Card each, the one holding the Sibling is avoided
     const sibling = 777;
     const two = Scheduler.buildBalancer(busyDeck([quiet, quiet + 2], sibling), H.NOW, OPTS);
     const choices = Array.from({ length: 20 }, (_, i) => {
