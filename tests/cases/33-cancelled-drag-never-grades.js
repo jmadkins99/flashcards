@@ -12,7 +12,7 @@ const { setNow } = require('../lib/clock');
 const { dictionary } = require('../lib/dictionary');
 const { addDeck, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, storedCards, waitForOtherCard } = require('../lib/study');
-const { touchDrag } = require('../lib/touch');
+const { touchDrag, touchCancel } = require('../lib/touch');
 
 const NOW = '2026-12-07T10:00:00-07:00';
 const gradedCount = async (page) => (await storedCards(page)).filter((c) => c.reps > 0).length;
@@ -33,13 +33,19 @@ const gradedCount = async (page) => (await storedCards(page)).filter((c) => c.re
         await flip(page);
         const before = (await shown(page)).id;
 
-        await touchDrag(page, '.study-stage', 180, 0, 'cancel');
-        await page.evaluate(() => new Promise((r) => setTimeout(r, 400)));
+        const cardLeft = () => page.evaluate(() => document.querySelector('.study-card:not(.leaving)').getBoundingClientRect().left);
+        await waitFor(page, 'the Card to settle', () => document.querySelector('.study-card:not(.leaving)').getAnimations().length === 0);
+        const restingLeft = await cardLeft();
+        await touchDrag(page, '.study-stage', 180, 0, 'hold');
+        await waitFor(page, 'the Card to follow the finger', (left) =>
+            document.querySelector('.study-card:not(.leaving)').getBoundingClientRect().left > left + 20, restingLeft);
+        await touchCancel(page);
+        await waitFor(page, 'the Card to snap back', (left) =>
+            Math.abs(document.querySelector('.study-card:not(.leaving)').getBoundingClientRect().left - left) < 1, restingLeft);
         eq(await gradedCount(page), 0, 'a cancelled drag Grades nothing');
         const after = await shown(page);
         eq(after.id, before, 'the same Card stays');
         eq(after.hints.length, 4, 'still flipped');
-        eq(await page.evaluate(() => document.querySelector('.study-card:not(.leaving)').style.transform), '', 'the Card is put back');
 
         await touchDrag(page, '.study-stage', 180, 0, 'end');
         await waitForOtherCard(page, before);
