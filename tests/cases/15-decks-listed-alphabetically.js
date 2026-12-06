@@ -25,7 +25,7 @@ const { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice
         await addDeck(page, 'apples', 'a');
         await addDeck(page, 'Mango', 'a');
         eq(await deckRows(page), ['apples', 'Mango', 'pears', 'Zebra'], 'Decks are listed alphabetically');
-        eq(await page.evaluate(() => Array.from(document.querySelectorAll('.content button')).map((b) => b.textContent.trim())),
+        eq(await page.evaluate(() => Array.from(document.querySelectorAll('.content .add-deck-btn')).map((b) => b.textContent.trim())),
             ['Add deck'], 'the Add deck button is still there');
         await tap(page, '.add-deck-btn');
         await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay textarea'));

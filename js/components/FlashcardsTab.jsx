@@ -1,10 +1,128 @@
-        // The Flashcards tab studies one open Deck. With no Deck open it points
-        // to the Decks tab.
+        // The Flashcards tab studies one open Deck. With no Deck open, or the
+        // open Deck deleted, it points to the Decks tab.
         function FlashcardsTab({ onGoToDecks }) {
+            const { useState, useEffect } = React;
+            const [state, setState] = useState(Store.getState());
+            useEffect(() => Store.subscribe(() => setState(Store.getState())), []);
+
+            const deck = state.decks.find((d) => d.id === state.openDeckId);
+            if (!deck) {
+                return (
+                    <div className="empty-state">
+                        <p>Open a deck from the Decks tab to study it.</p>
+                        <button className="modal-btn" onClick={onGoToDecks}>Go to Decks</button>
+                    </div>
+                );
+            }
+            return <StudyDeck key={deck.id} deck={deck} />;
+        }
+
+        const GRADE_OF_DIRECTION = { up: 4, right: 3, left: 2, down: 1 };
+        const HINTS = [
+            { direction: 'up', key: 'easy', name: 'Easy', arrow: '↑' },
+            { direction: 'right', key: 'good', name: 'Good', arrow: '→' },
+            { direction: 'left', key: 'hard', name: 'Hard', arrow: '←' },
+            { direction: 'down', key: 'again', name: 'Again', arrow: '↓' },
+        ];
+
+        // One face of a Card: the Word card shows the Word, the Definition card the
+        // Definition, and a Flip shows the other.
+        function CardFace({ card, flipped }) {
+            const wordSide = (card.ord === 0) !== flipped;
             return (
-                <div className="empty-state">
-                    <p>Open a deck from the Decks tab to study it.</p>
-                    <button className="modal-btn" onClick={onGoToDecks}>Go to Decks</button>
+                <>
+                    <div className="study-side-label">{wordSide ? 'Word' : 'Definition'}</div>
+                    <div className={'study-text ' + (wordSide ? 'study-word' : 'study-definition')}>
+                        {flipped ? card.back : card.front}
+                    </div>
+                </>
+            );
+        }
+
+        function StudyDeck({ deck }) {
+            const { useState, useEffect, useRef } = React;
+            const [flippedId, setFlippedId] = useState(null);
+            const [leaving, setLeaving] = useState([]);
+            const [, tick] = useState(0);
+            const [, setStore] = useState(0);
+
+            useEffect(() => Store.subscribe(() => setStore((n) => n + 1)), []);
+
+            const study = Store.studyQueue(deck.id, Date.now());
+            const card = study.card;
+            const flipped = !!card && flippedId === card.id;
+
+            // The queue changes by itself at the 4 AM rollover and when a learning
+            // Card comes within the learn-ahead limit, and a phone left open
+            // overnight returns to the foreground after the rollover.
+            const boundary = useRef(0);
+            boundary.current = study.boundaryMs;
+            useEffect(() => {
+                const bump = () => tick((n) => n + 1);
+                const timer = setInterval(() => { if (Date.now() >= boundary.current) bump(); }, 1000);
+                const onVisible = () => { if (document.visibilityState === 'visible') bump(); };
+                document.addEventListener('visibilitychange', onVisible);
+                return () => {
+                    clearInterval(timer);
+                    document.removeEventListener('visibilitychange', onVisible);
+                };
+            }, []);
+
+            const grade = (direction, { dx, dy }) => {
+                if (!card) return;
+                const exit = { id: card.id, card, direction, from: { x: dx, y: dy } };
+                Store.grade(deck.id, card.id, GRADE_OF_DIRECTION[direction], Date.now());
+                setFlippedId(null);
+                setLeaving((all) => [...all, exit]);
+                setTimeout(() => setLeaving((all) => all.filter((e) => e !== exit)), CARD_EXIT_MS);
+            };
+            const { stageProps, cardRef } = useCardSwipe({
+                flipped,
+                onFlip: () => card && setFlippedId(card.id),
+                onGrade: grade,
+            });
+
+            return (
+                <div className="study">
+                    <div className="study-stage" {...stageProps}>
+                        {leaving.map((exit) => (
+                            <div
+                                key={exit.id}
+                                className={'study-card leaving leave-' + exit.direction}
+                                style={{ '--from-x': exit.from.x + 'px', '--from-y': exit.from.y + 'px' }}
+                            >
+                                <CardFace card={exit.card} flipped />
+                            </div>
+                        ))}
+                        {card ? (
+                            <div className="study-card" key={card.id} ref={cardRef} data-card-id={card.id}>
+                                <CardFace card={card} flipped={flipped} />
+                                {!flipped && (
+                                    <div className="card-hint">
+                                        <div className="card-hint-arrow">↑</div>
+                                        swipe up
+                                    </div>
+                                )}
+                                {flipped && HINTS.map((h) => (
+                                    <div key={h.key} className={'grade-hint hint-' + h.direction} data-grade={h.key}>
+                                        <span className="hint-arrow">{h.arrow}</span>
+                                        <span className="hint-grade">{h.name}</span>
+                                        <span className="hint-sep"> · </span>
+                                        <span className="hint-interval">{card.intervals[h.key].label}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="study-card study-done">
+                                <div className="study-text">Done for today</div>
+                                {study.nextLearningMs !== null && (
+                                    <div className="study-next">
+                                        Next learning card at {new Date(study.nextLearningMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
             );
         }

@@ -12,9 +12,6 @@
             --accent-pale: #8a7aaa;
             --accent-deep: #2a1a3a;
             --accent-rgb: 58, 42, 90;
-            /* Gap between neighbouring cards on the swipe rail. Must match
-               DECK_GAP in SwipeRail.jsx. */
-            --deck-gap: 14px;
         }
 
         * {
@@ -198,12 +195,21 @@
             color: #b8b8d0;
         }
 
-        /* ---- The swipe rail stage ---- */
-        .deck-stage {
+        /* ---- The study Card ---- */
+        .study {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            width: 100%;
+            max-width: 560px;
+            margin: 0 auto;
+        }
+
+        .study-stage {
             flex: 1;
             min-height: 0;
             position: relative;
-            /* Clips the neighbours so they slide in from the screen edge. */
+            /* Clips a Graded Card as it leaves. */
             overflow: hidden;
             /* Without this the browser claims the drag and pans the page
                instead, and the card simply never moves. */
@@ -212,25 +218,129 @@
             -webkit-user-select: none;
         }
 
-        .deck-rail {
+        .study-card {
             position: absolute;
-            inset: 0;
-            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-            will-change: transform;
-        }
-
-        .deck-slot {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            width: 100%;
+            inset: 8px 0;
             display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 64px 92px;
+            text-align: center;
+            background: #0d0d1a;
+            border: 1px solid #2a2a3a;
+            border-radius: 16px;
             transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: cardIn 0.28s ease-out;
         }
 
-        .deck-slot[aria-hidden="true"] {
-            pointer-events: none;
+        .study-side-label {
+            margin-bottom: 14px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #4e4e63;
         }
+
+        .study-text {
+            color: #d8d8ea;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+        }
+
+        .study-word { font-size: 34px; font-weight: 600; }
+        .study-definition { font-size: 18px; line-height: 1.45; }
+        .study-done { animation: none; }
+        .study-done .study-text { font-size: 22px; font-weight: 600; }
+        .study-next { margin-top: 12px; color: #8888a8; font-size: 14px; }
+
+        /* "swipe up", as gym-tracker's "swipe up to start". */
+        .card-hint {
+            position: absolute;
+            bottom: 24px;
+            left: 0; right: 0;
+            font-size: 12px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #4e4e63;
+        }
+
+        .card-hint-arrow {
+            font-size: 22px;
+            line-height: 1;
+            margin-bottom: 8px;
+            color: var(--accent-muted);
+            animation: hintFloat 2.4s ease-in-out infinite;
+        }
+
+        /* The four Grade hints after a Flip, each bouncing the way its swipe goes. */
+        .grade-hint {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: #b8b8d0;
+            white-space: nowrap;
+        }
+
+        .hint-arrow {
+            font-size: 22px;
+            line-height: 1;
+            color: var(--accent-muted);
+        }
+
+        .hint-up { top: 12px; left: 0; right: 0; animation: hintBounceUp 1.6s ease-in-out infinite; }
+        .hint-down { bottom: 12px; left: 0; right: 0; animation: hintBounceDown 1.6s ease-in-out infinite; }
+        .hint-left { left: 10px; top: 50%; margin-top: -26px; width: 72px; animation: hintBounceLeft 1.6s ease-in-out infinite; }
+        .hint-right { right: 10px; top: 50%; margin-top: -26px; width: 72px; animation: hintBounceRight 1.6s ease-in-out infinite; }
+        .hint-up, .hint-down { flex-direction: row; justify-content: center; gap: 8px; }
+        .hint-left .hint-sep, .hint-right .hint-sep { display: none; }
+        .hint-interval { color: #8888a8; font-weight: 400; }
+
+        @keyframes hintFloat {
+            0%, 100% { transform: translateY(0); opacity: 0.45; }
+            50%      { transform: translateY(-7px); opacity: 1; }
+        }
+        @keyframes hintBounceUp {
+            0%, 100% { transform: translateY(0); opacity: 0.6; }
+            50%      { transform: translateY(-7px); opacity: 1; }
+        }
+        @keyframes hintBounceDown {
+            0%, 100% { transform: translateY(0); opacity: 0.6; }
+            50%      { transform: translateY(7px); opacity: 1; }
+        }
+        @keyframes hintBounceLeft {
+            0%, 100% { transform: translateX(0); opacity: 0.6; }
+            50%      { transform: translateX(-7px); opacity: 1; }
+        }
+        @keyframes hintBounceRight {
+            0%, 100% { transform: translateX(0); opacity: 0.6; }
+            50%      { transform: translateX(7px); opacity: 1; }
+        }
+
+        @keyframes cardIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to   { opacity: 1; transform: none; }
+        }
+
+        /* A Graded Card leaves the way it was swiped, from where the finger let go.
+           CARD_EXIT_MS in SwipeRail.jsx must match the duration. */
+        .study-card.leaving {
+            pointer-events: none;
+            animation: 0.3s ease-in forwards;
+            animation-name: none;
+        }
+        .study-card.leave-up { animation-name: leaveUp; }
+        .study-card.leave-down { animation-name: leaveDown; }
+        .study-card.leave-left { animation-name: leaveLeft; }
+        .study-card.leave-right { animation-name: leaveRight; }
+        @keyframes leaveUp    { from { transform: translate(var(--from-x), var(--from-y)); opacity: 1; } to { transform: translate(var(--from-x), -120%); opacity: 0; } }
+        @keyframes leaveDown  { from { transform: translate(var(--from-x), var(--from-y)); opacity: 1; } to { transform: translate(var(--from-x), 120%); opacity: 0; } }
+        @keyframes leaveLeft  { from { transform: translate(var(--from-x), var(--from-y)); opacity: 1; } to { transform: translate(-120%, var(--from-y)); opacity: 0; } }
+        @keyframes leaveRight { from { transform: translate(var(--from-x), var(--from-y)); opacity: 1; } to { transform: translate(120%, var(--from-y)); opacity: 0; } }
 
         /* ---- Bottom nav ---- */
         .bottom-nav {
@@ -286,8 +396,9 @@
         /* Everything above moves with transform and opacity only, so this
            switches the motion off without changing a single layout. */
         @media (prefers-reduced-motion: reduce) {
-            .deck-rail,
-            .deck-slot,
+            .study-card,
+            .grade-hint,
+            .card-hint-arrow,
             .bottom-nav-btn {
                 transition: none;
                 animation: none;
@@ -350,6 +461,7 @@
         .deck-row-main {
             flex: 1;
             min-width: 0;
+            cursor: pointer;
         }
 
         .deck-btn {

@@ -38,7 +38,7 @@ const { addDeck, deckCounts, storedWordRecords, appErrors } = require('../lib/de
             JSON.parse(storage.getItem('words'))[0].fetchStatus === 'done');
         const { words, cards } = await storedWordRecords(page);
         eq(words[0].definition, 'adj. long-winded\nn. a wordy person\nv. to ramble', 'first sense of each part of speech, three at most, labelled');
-        eq(cards.map((c) => c.side).sort(), ['definition', 'word'], 'exactly a Word card and a Definition card');
+        eq(cards.map((c) => c.ord).sort(), [0, 1], 'exactly a Word card and a Definition card');
         eq(cards.map((c) => c.due), [words[0].position, words[0].position], 'both Cards share the Word position');
         eq(cards.map((c) => [c.type, c.queue, c.interval, c.reps]), [[0, 0, 0, 0], [0, 0, 0, 0]], 'both start as new Cards');
 

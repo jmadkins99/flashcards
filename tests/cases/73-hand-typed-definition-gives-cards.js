@@ -31,7 +31,7 @@ const { openSettings, tapIn, typeIn, listed } = require('../lib/failed');
         await waitFor(page, 'the Word to leave the list', () => !document.querySelector('.failed-word'));
         const { words, cards } = await storedWordRecords(page);
         eq(words[0].definition, 'a made-up thing', 'the typed Definition');
-        eq(cards.map((c) => c.side).sort(), ['definition', 'word'], 'two Cards');
+        eq(cards.map((c) => c.ord).sort(), [0, 1], 'two Cards');
         eq(fake.requests, ['zzword'], 'nothing more was fetched');
 
         eq(appErrors(errors), [], 'no console errors');

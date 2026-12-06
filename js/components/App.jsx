@@ -44,7 +44,7 @@
                     </div>
 
                     <div className="content">
-                        {tab === 'decks' && <DecksTab />}
+                        {tab === 'decks' && <DecksTab onOpenDeck={() => setTab('flashcards')} />}
                         {tab === 'flashcards' && <FlashcardsTab onGoToDecks={() => setTab('decks')} />}
                     </div>
 

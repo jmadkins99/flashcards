@@ -46,7 +46,7 @@ const { openSettings, tapIn, typeIn, listed } = require('../lib/failed');
         eq(beta.fetchStatus, 'done', 'beta has its Definition');
         eq(beta.definition, 'n. the meaning of beta', 'the fetched Definition');
         const mine = cards.filter((c) => c.wordId === beta.id);
-        eq(mine.map((c) => c.side).sort(), ['definition', 'word'], 'two Cards');
+        eq(mine.map((c) => c.ord).sort(), [0, 1], 'two Cards');
         eq(mine.map((c) => c.due), [before, before], 'at its existing position');
 
         eq(appErrors(errors), [], 'no console errors');
