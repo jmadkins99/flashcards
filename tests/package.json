@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@babel/standalone": "^7",
+    "firebase": "^10.14.1",
     "puppeteer-core": "^22.0.0",
     "react": "^18",
     "react-dom": "^18"
