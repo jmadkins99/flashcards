@@ -54,9 +54,17 @@
             const [leaving, setLeaving] = useState([]);
             const [, tick] = useState(0);
             const [, setStore] = useState(0);
-            const [editing, setEditing] = useState(false);
+            // The Word the edit sheet was opened on, so a queue change leaves it be.
+            const [editingWordId, setEditingWordId] = useState(null);
 
-            useEffect(() => Store.subscribe(() => setStore((n) => n + 1)), []);
+            // Undo puts the Card back as it was Graded, so it shows unflipped.
+            const hadUndo = useRef(false);
+            useEffect(() => Store.subscribe(() => {
+                const hasUndo = !!Store.getUndo();
+                if (hadUndo.current && !hasUndo) setFlippedId(null);
+                hadUndo.current = hasUndo;
+                setStore((n) => n + 1);
+            }), []);
             useEffect(() => () => Store.clearUndo(), []);
 
             const study = Store.studyQueue(deck.id, Date.now());
@@ -93,14 +101,14 @@
                 onGrade: grade,
             });
 
-            const editedWord = editing && card ? Store.getState().words.find((w) => w.id === card.wordId) : null;
+            const editedWord = editingWordId ? Store.getState().words.find((w) => w.id === editingWordId) : null;
 
             return (
                 <div className="study">
                     {card && (
-                        <button className="edit-pencil" aria-label="Edit word" onClick={() => setEditing(true)}>✎</button>
+                        <button className="edit-pencil" aria-label="Edit word" onClick={() => setEditingWordId(card.wordId)}>✎</button>
                     )}
-                    {editedWord && <EditWordModal key={editedWord.id} word={editedWord} onClose={() => setEditing(false)} />}
+                    {editedWord && <EditWordModal key={editedWord.id} word={editedWord} onClose={() => setEditingWordId(null)} />}
                     <div className="study-stage" {...stageProps}>
                         {leaving.map((exit) => (
                             <div
