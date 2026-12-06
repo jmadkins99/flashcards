@@ -72,7 +72,9 @@ const NOW = '2026-12-07T10:00:00-07:00';
         await grade('down');
 
         const back = await shown(page);
-        eq([back.id, back.swipeUp, back.hints.length], [graded.down, true, 0], 'the Again Card comes back at once, unflipped');
+        // Nothing else is left to show, so Anki's requeue puts the Again Card behind the next
+        // learning Card (the Hard one) instead of showing it straight away.
+        eq([back.id, back.swipeUp, back.hints.length], [graded.left, true, 0], 'the Again Card waits behind the next learning Card, unflipped');
 
         const now = Date.parse(NOW) / 1000;
         // Learning steps are fuzzed by up to a quarter, and the clock has ticked on.

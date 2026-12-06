@@ -55,6 +55,14 @@ function gradeTop(state, grade, config, now = NOW) {
     return top.id;
 }
 
+// Grade the top of an already built queue and consume it as the app does (no rebuild);
+// returns the queue left.
+function gradeQueued(state, queue, grade, now = NOW) {
+    const result = Scheduler.gradeCard(state.cards, state.history, queue.entries[0].id, grade, now, OPTS);
+    apply(state, result);
+    return Scheduler.answerQueue(queue, result.cards[0], now);
+}
+
 function apply(state, result) {
     const byId = new Map(result.cards.map((c) => [String(c.id), c]));
     state.cards = state.cards.map((c) => byId.get(String(c.id)) || c);
@@ -63,5 +71,5 @@ function apply(state, result) {
 
 module.exports = {
     Scheduler, CardQueue, CardType, Grade, NOW, NOW_SECS, TODAY, OPTS,
-    newCard, reviewCard, dayLearningCard, learningCard, ids, counts, deck, build, gradeTop, apply,
+    newCard, reviewCard, dayLearningCard, learningCard, ids, counts, deck, build, gradeTop, gradeQueued, apply,
 };
