@@ -1,5 +1,5 @@
         // Owns the Decks and Words, mirrored in localStorage. A Deck is
-        // { id, name, nextPosition }; a Word is { id, deckId, text, definition,
+        // { id, name, nextPosition, modified (only once renamed) }; a Word is { id, deckId, text, definition,
         // fetchStatus, position, modified }: a Word waits on its Definition
         // (definition null, fetchStatus 'pending') until one is fetched, and is
         // a Failed word (fetchStatus 'failed') when the dictionary doesn't know
@@ -87,7 +87,7 @@
                 if (state.decks.some((d) => d.id !== deckId && d.name.toLowerCase() === name.toLowerCase())) {
                     return { error: `A deck named "${name}" already exists.` };
                 }
-                commit({ ...state, decks: state.decks.map((d) => d.id === deckId ? { ...d, name } : d) });
+                commit({ ...state, decks: state.decks.map((d) => d.id === deckId ? { ...d, name, modified: Date.now() } : d) });
                 return {};
             }
 
@@ -112,10 +112,21 @@
                 });
             }
 
-            // A digit string, since Anki's fuzz seed is the Card's integer id.
-            const newCardId = () => String(BigInt(Date.now()) * 1000000n + BigInt(Math.floor(Math.random() * 1000000)));
+            // A digit string, since Anki's fuzz seed is the Card's integer id. It is
+            // made from the Word's id and the side, so two devices that fetch the
+            // same Definition make the same Cards and sync merges them into one.
+            function newCardId(wordId, ord) {
+                let a = 0x811c9dc5;
+                let b = 0x2545f491;
+                for (const ch of wordId + ':' + ord) {
+                    a = Math.imul(a ^ ch.charCodeAt(0), 16777619);
+                    b = Math.imul(b ^ ch.charCodeAt(0), 0x5bd1e995);
+                    b ^= b >>> 13;
+                }
+                return String((BigInt(a & 0x7fffffff) << 32n) | BigInt(b >>> 0));
+            }
             const newCard = (word, ord) => ({
-                ...Scheduler.newCard(newCardId(), word.position), wordId: word.id, ord, modified: Date.now(),
+                ...Scheduler.newCard(newCardId(word.id, ord), word.position), wordId: word.id, ord, modified: Date.now(),
             });
 
             const isPending = (word) => !!word && word.fetchStatus === 'pending';

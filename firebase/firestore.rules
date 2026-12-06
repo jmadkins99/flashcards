@@ -28,14 +28,29 @@ service cloud.firestore {
           && request.resource.data.get('base', null) == resource.data.get('rev', null);
     }
 
+    // A Deck deleted on one device leaves a tombstone (users/{userId}/
+    // tombstones/{id}); a device that missed the deletion can't create the
+    // Deck's documents again.
+    function deckDeleted(userId, deckId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/tombstones/$(deckId));
+    }
+
     match /users/{userId}/decks/{deckId} {
-      allow read, create, delete: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && !deckDeleted(userId, deckId);
       allow update: if isOwner(userId) && carriesBase();
     }
 
+    // A chunk's id is its Deck's id, a dash and the chunk's number.
     match /users/{userId}/chunks/{chunkId} {
-      allow read, create, delete: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && !deckDeleted(userId, chunkId.split('-')[0]);
       allow update: if isOwner(userId) && carriesBase();
+    }
+
+    // Tombstones are never deleted.
+    match /users/{userId}/tombstones/{id} {
+      allow read, create, update: if isOwner(userId);
     }
   }
 }
