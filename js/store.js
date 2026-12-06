@@ -197,6 +197,38 @@
                 });
             }
 
+            // Changes the text and Definition of a Word that has Cards. Both Cards
+            // keep their schedules and the Definition is not refetched. Returns
+            // { error } and changes nothing when either is blank or the text is
+            // another Word in the Deck (ignoring case), or {}.
+            function editWord(wordId, text, definition) {
+                const word = state.words.find((w) => w.id === wordId);
+                if (!word || word.fetchStatus !== 'done') return {};
+                text = text.trim();
+                definition = definition.trim();
+                if (!text) return { error: 'Enter a word.' };
+                if (!definition) return { error: 'Enter a definition.' };
+                if (state.words.some((w) => w.id !== wordId && w.deckId === word.deckId
+                        && w.text.toLowerCase() === text.toLowerCase())) {
+                    return { error: `"${text}" is already in this deck.` };
+                }
+                commit({
+                    ...state,
+                    words: state.words.map((w) => w.id !== wordId ? w : { ...w, text, definition, modified: Date.now() }),
+                });
+                return {};
+            }
+
+            // Removes a Word with both its Cards, leaving a tombstone.
+            function deleteWord(wordId) {
+                commit({
+                    ...state,
+                    words: state.words.filter((w) => w.id !== wordId),
+                    cards: state.cards.filter((c) => c.wordId !== wordId),
+                    tombstones: [...state.tombstones, { id: wordId, kind: 'word', deleted: Date.now() }],
+                });
+            }
+
             // The Scheduler reads a Card's modified time in epoch seconds as `mod`.
             const toScheduler = (card) => ({ ...card, mod: Math.floor(card.modified / 1000) });
             const fromScheduler = ({ mod, ...card }, modified) => ({ ...card, modified });
@@ -229,7 +261,7 @@
                     const word = state.words.find((w) => w.id === top.wordId);
                     const intervals = Scheduler.nextIntervals(top, now, { balancer: Scheduler.buildBalancer(cards, now) });
                     const [front, back] = top.ord === 0 ? [word.text, word.definition] : [word.definition, word.text];
-                    result.card = { id: top.id, ord: top.ord, front, back, intervals };
+                    result.card = { id: top.id, wordId: top.wordId, ord: top.ord, front, back, intervals };
                 } else if (nextLearn !== null) {
                     result.nextLearningMs = nextLearn * 1000;
                 }
@@ -257,6 +289,25 @@
                 });
             }
 
+            // Takes back the last Grade: the Cards, the Study day's history and any
+            // buried Sibling go back as they were. One level: nothing is left to undo.
+            function undo() {
+                if (!lastUndo) return;
+                const { deckId, cards, history } = lastUndo;
+                lastUndo = null;
+                const back = new Map(cards.map((c) => [c.id, c]));
+                const histories = { ...state.histories };
+                if (history) histories[deckId] = history; else delete histories[deckId];
+                commit({ ...state, cards: state.cards.map((c) => back.get(c.id) || c), histories });
+            }
+
+            // Forgets the last Grade, as when Josh leaves the Deck.
+            function clearUndo() {
+                if (!lastUndo) return;
+                lastUndo = null;
+                listeners.forEach((listener) => listener());
+            }
+
             // Opens a Deck on the Flashcards tab, which remembers it.
             const openDeck = (deckId) => commit({ ...state, openDeckId: deckId });
 
@@ -280,10 +331,14 @@
                 fixSpelling,
                 setHandDefinition,
                 deleteFailedWord,
+                editWord,
+                deleteWord,
                 deckCounts,
                 studyQueue,
                 grade,
                 openDeck,
                 getUndo: () => lastUndo,
+                undo,
+                clearUndo,
             };
         })();

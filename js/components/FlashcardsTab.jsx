@@ -39,14 +39,25 @@
             );
         }
 
+        // The header's Undo pill: there while the last Grade can be taken back.
+        function UndoPill() {
+            const { useState, useEffect } = React;
+            const [, setStore] = useState(0);
+            useEffect(() => Store.subscribe(() => setStore((n) => n + 1)), []);
+            if (!Store.getUndo()) return null;
+            return <button className="undo-pill" onClick={() => Store.undo()}>Undo</button>;
+        }
+
         function StudyDeck({ deck }) {
             const { useState, useEffect, useRef } = React;
             const [flippedId, setFlippedId] = useState(null);
             const [leaving, setLeaving] = useState([]);
             const [, tick] = useState(0);
             const [, setStore] = useState(0);
+            const [editing, setEditing] = useState(false);
 
             useEffect(() => Store.subscribe(() => setStore((n) => n + 1)), []);
+            useEffect(() => () => Store.clearUndo(), []);
 
             const study = Store.studyQueue(deck.id, Date.now());
             const card = study.card;
@@ -82,8 +93,14 @@
                 onGrade: grade,
             });
 
+            const editedWord = editing && card ? Store.getState().words.find((w) => w.id === card.wordId) : null;
+
             return (
                 <div className="study">
+                    {card && (
+                        <button className="edit-pencil" aria-label="Edit word" onClick={() => setEditing(true)}>✎</button>
+                    )}
+                    {editedWord && <EditWordModal key={editedWord.id} word={editedWord} onClose={() => setEditing(false)} />}
                     <div className="study-stage" {...stageProps}>
                         {leaving.map((exit) => (
                             <div
