@@ -102,7 +102,8 @@ const cid = (p, ord) => A0 + p + ord;
         await waitCloud(A, 'the Cards in the cloud', SCHEDULE, cardsOf + ' && Object.keys(' + cardsOf + ').length === 6');
         await waitCloud(A, 'the Deck in the cloud', 'decks/' + DECK, 'true');
         const B = await open(browsers[1], false);
-        await waitFor(B, "A's Words", () => JSON.parse(storage.getItem('words') || '[]').length === 5);
+        await waitFor(B, "A's Words and Cards", () => JSON.parse(storage.getItem('words') || '[]').length === 5
+            && JSON.parse(storage.getItem('cards') || '[]').length === 6);
 
         // A Card with a Grade on it arrives for a Word still waiting on its
         // Definition here (the schedule chunk reached this device before the Word
@@ -114,15 +115,19 @@ const cid = (p, ord) => A0 + p + ord;
             const cards = new Function('cards', edit + '; return cards')(JSON.parse(d.cards));
             await ref.set({ ...d, cards: JSON.stringify(cards), rev: 'by-hand-' + Math.random(), base: d.rev });
         }, SCHEDULE, edit);
-        const newCount = (page) => page.evaluate(() => Store.studyQueue('deck1', Date.now()).counts.new);
-        const before = [await newCount(A), await newCount(B)];
+        const counts = (page) => page.evaluate(() => ({ ...Store.studyQueue('deck1', Date.now()).counts }));
+        const before = [await counts(A), await counts(B)];
         const early = '1000000000000000099';
-        await rewriteCards(A, 'cards["' + early + '"] = { id: "' + early + '", wordId: "p0", ord: 0, type: 0, queue: 0, due: 3, interval: 0,'
-            + ' easeFactor: 0, reps: 2, lapses: 0, remainingSteps: 0, modified: 1 }');
+        await rewriteCards(A, 'cards["' + early + '"] = { id: "' + early + '", wordId: "p0", ord: 0, type: 2, queue: 2, due: 0, interval: 5,'
+            + ' easeFactor: 2500, reps: 2, lapses: 0, remainingSteps: 0, modified: 1 }');
         for (const [i, page] of [A, B].entries()) {
             await waitFor(page, 'the Card for a waiting Word to stay', (id) => JSON.parse(storage.getItem('cards')).some((c) => c.id === id), early);
             await drained(page);
-            eq(await newCount(page), before[i], 'the Card for a waiting Word is not offered for study');
+            eq(await counts(page), before[i], 'the Card for a waiting Word is not offered for study');
+            // The app pushes 300 ms after a change: a rename that reaches the cloud
+            // shows that a push has run since the Card arrived.
+            await page.evaluate((name) => Store.renameDeck('deck1', name), 'Probe ' + i);
+            await waitCloud(page, 'the push after the Card arrived', 'decks/' + DECK, 'd.name === "Probe ' + i + '"');
         }
         eq(Object.keys(await cloudCards(A)).includes(early), true, 'the cloud keeps the Card for a waiting Word');
 
