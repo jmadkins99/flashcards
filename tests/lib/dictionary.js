@@ -49,4 +49,28 @@ async function answer(page, req, url) {
     }
 }
 
-module.exports = { DICTIONARY_HOST, dictionary, found, answer };
+// For a case that waits on the app asking, not on a Node-side loop: call it
+// before page.goto and the page keeps the words it has asked the dictionary
+// for, so `waitForAsked` can wait on that with waitFor. Asking is counted when
+// the app calls fetch, so wait for the answer's effect before reading
+// `.requests`.
+async function trackAsked(page) {
+    await page.evaluateOnNewDocument((host) => {
+        const realFetch = window.fetch;
+        window.__asked = [];
+        window.fetch = (url, ...rest) => {
+            if (String(url).includes(host)) window.__asked.push(decodeURIComponent(String(url).split('/').pop()));
+            return realFetch.call(window, url, ...rest);
+        };
+    }, DICTIONARY_HOST);
+}
+
+// Waits until the app has asked for `word` at least `times` times, or for
+// anything, `times` times in all, when no word is given.
+function waitForAsked(page, times, word) {
+    const { waitFor } = require('./browser'); // browser.js loads this file, so not at the top
+    return waitFor(page, `the app to ask the dictionary${word ? ' for ' + word : ''} ${times} time(s)`,
+        (n, w) => window.__asked.filter((a) => !w || a === w).length >= n, times, word);
+}
+
+module.exports = { DICTIONARY_HOST, dictionary, found, answer, trackAsked, waitForAsked };

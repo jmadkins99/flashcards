@@ -25,13 +25,20 @@ const { addDeck, appErrors } = require('../lib/decks');
             return d ? d.textContent.trim() : null;
         });
 
-        fake.respond = (word) => word.startsWith('bad') ? { status: 404 } : found(word);
+        // The second Failed word answers late, so the dot passes through 1 on its way to 2.
+        fake.respond = async (word) => {
+            if (word === 'bad2') await new Promise((r) => setTimeout(r, 300));
+            return word.startsWith('bad') ? { status: 404 } : found(word);
+        };
         await addDeck(page, 'Fine', 'good1\ngood2');
         await waitFor(page, 'both Words to get Definitions', () => JSON.parse(storage.getItem('cards')).length === 4);
         eq(await dot(), null, 'no dot without Failed words');
 
         await addDeck(page, 'Odd', 'bad1\nbad2');
-        await waitFor(page, 'the dot', () => !!document.querySelector('.settings-dot'));
+        await waitFor(page, 'the dot to count both Failed words', () => {
+            const d = document.querySelector('.settings-dot');
+            return !!d && d.textContent.trim() === '2';
+        });
         eq(await dot(), '2', 'the dot counts the Failed words');
 
         await tap(page, '.settings-btn');
