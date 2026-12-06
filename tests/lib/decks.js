@@ -23,7 +23,7 @@ async function addDeck(page, name, paste) {
 }
 
 const deckRows = (page) => page.evaluate(() =>
-    Array.from(document.querySelectorAll('.deck-row')).map((r) => r.textContent.trim()));
+    Array.from(document.querySelectorAll('.deck-row .deck-name')).map((r) => r.textContent.trim()));
 const formError = (page) => page.evaluate(() => {
     const e = document.querySelector('.form-error');
     return e ? e.textContent.trim() : null;
@@ -40,4 +40,46 @@ const storedWords = (page, deckName) => page.evaluate((deckName) => {
         .sort((a, b) => a.position - b.position).map((w) => w.text);
 }, deckName);
 
-module.exports = { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords };
+// Everything stored about Words and Cards, parsed.
+const storedWordRecords = (page) => page.evaluate(() => ({
+    words: JSON.parse(storage.getItem('words') || '[]'),
+    cards: JSON.parse(storage.getItem('cards') || '[]'),
+}));
+// The row's New / Learning / Due line.
+const deckCounts = (page, deckName) => page.evaluate((deckName) => {
+    const row = Array.from(document.querySelectorAll('.deck-row')).find((r) =>
+        r.querySelector('.deck-name').textContent.trim() === deckName);
+    return row.querySelector('.deck-counts').textContent.trim();
+}, deckName);
+// Chrome logs every 404, 5xx and failed request on its own; the app has no say.
+const appErrors = (errors) => errors.filter((e) => !/Failed to load resource/.test(e));
+
+// Taps the button with this label (or aria-label) inside the named Deck's row.
+async function rowTap(page, deckName, label) {
+    const handle = await page.evaluateHandle((deckName, label) =>
+        Array.from(document.querySelectorAll('.deck-row')).find((r) =>
+            r.querySelector('.deck-name').textContent.trim() === deckName)
+            .querySelectorAll('button'), deckName, label);
+    const buttons = await handle.getProperties();
+    for (const b of buttons.values()) {
+        const el = b.asElement();
+        const text = await el.evaluate((e) => e.textContent.trim() + '|' + (e.getAttribute('aria-label') || ''));
+        if (text.split('|').includes(label)) return tap(page, el);
+    }
+    throw new Error(`no "${label}" button in the row of ${deckName}`);
+}
+
+// Opens Add words on a Deck and fills the Paste; does not press Add.
+async function fillAddWords(page, deckName, paste) {
+    await rowTap(page, deckName, 'Add words');
+    await waitFor(page, 'the Add words sheet', () => !!document.querySelector('.modal-overlay textarea'));
+    await setValue(page, PASTE, paste);
+}
+
+// Opens a Deck's "⋯" menu and taps the item.
+async function menuTap(page, deckName, item) {
+    await rowTap(page, deckName, 'More for ' + deckName);
+    await tap(page, '.deck-menu .deck-btn', { text: item });
+}
+
+module.exports = { rowTap, fillAddWords, menuTap, storedWordRecords, deckCounts, appErrors, NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords };
