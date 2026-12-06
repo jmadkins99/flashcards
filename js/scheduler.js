@@ -858,17 +858,87 @@
             mixWith(reviews.map(entry('review')), dayLearning.map(entry('learning')), o.interdayLearningMix),
             newCards.map(entry('new')), o.newMix);
 
-        return {
+        return presentQueue({
+            day: t.daysElapsed,
+            cutoff: t.nowSecs,
+            nextDayAt: t.nextDayAt,
+            learnAheadSecs: o.learnAheadSecs,
             counts: {
                 new: newCards.length,
                 learning: learning.filter((c) => c.due <= learnCutoff).length + dayLearning.length,
                 due: reviews.length,
             },
+            main,
+            intraday: learning.map((c) => ({ id: c.id, due: c.due, reps: c.reps })),
+        });
+    }
+
+    // The queue as Anki presents it: intraday learning due by the cutoff, the main queue,
+    // then intraday learning inside the learn-ahead limit (CardQueues::iter).
+    function presentQueue(queue) {
+        const entry = (e) => ({ id: e.id, kind: 'learning' });
+        return Object.assign({}, queue, {
             entries: [].concat(
-                learning.filter((c) => c.due <= t.nowSecs).map(entry('learning')),
-                main,
-                learning.filter((c) => c.due > t.nowSecs && c.due <= learnCutoff).map(entry('learning'))),
-        };
+                queue.intraday.filter((e) => e.due <= queue.cutoff).map(entry),
+                queue.main,
+                queue.intraday.filter((e) => e.due > queue.cutoff && e.due <= queue.cutoff + queue.learnAheadSecs).map(entry)),
+        });
+    }
+
+    // Anki's update_learning_cutoff_and_count: the cutoff moves to now, and learning Cards
+    // that now fall inside the learn-ahead limit join the count.
+    function moveCutoff(queue, nowSecs) {
+        const lastAhead = queue.cutoff + queue.learnAheadSecs;
+        const newAhead = nowSecs + queue.learnAheadSecs;
+        const joined = queue.intraday.filter((e) => e.due > lastAhead && e.due <= newAhead).length;
+        return Object.assign({}, queue, {
+            cutoff: nowSecs,
+            counts: Object.assign({}, queue.counts, { learning: queue.counts.learning + joined }),
+        });
+    }
+
+    // Anki's CardQueues::counts: with nothing counted, the cutoff catches up with the clock.
+    function refreshQueue(queue, nowMs) {
+        const { new: n, learning, due } = queue.counts;
+        return n + learning + due === 0 ? presentQueue(moveCutoff(queue, Math.floor(nowMs / 1000))) : queue;
+    }
+
+    // Anki's update_queues_after_answering_card: the queue is consumed, not rebuilt. The
+    // answered Card (as answerCard returned it) leaves the queue; one still learning today
+    // goes back into the intraday queue, behind the next learning Card when it would
+    // otherwise come straight back and the main queue is empty (requeue_learning_entry).
+    // Returns the new queue, or null when the Card is not in it.
+    function answerQueue(queue, answered, nowMs) {
+        const nowSecs = Math.floor(nowMs / 1000);
+        let counts = Object.assign({}, queue.counts);
+        let main = queue.main;
+        let intraday = queue.intraday.slice();
+        const at = intraday.findIndex((e) => e.id === answered.id);
+        if (at >= 0) {
+            intraday.splice(at, 1);
+            counts.learning = Math.max(counts.learning - 1, 0);
+        } else if (main.length && main[0].id === answered.id) {
+            const kind = main[0].kind;
+            counts[kind === 'new' ? 'new' : kind === 'review' ? 'due' : 'learning'] = Math.max(
+                counts[kind === 'new' ? 'new' : kind === 'review' ? 'due' : 'learning'] - 1, 0);
+            main = main.slice(1);
+        } else return null;
+
+        if (answered.queue === CardQueue.Learn && answered.due < queue.nextDayAt) {
+            const entry = { id: answered.id, due: answered.due, reps: answered.reps };
+            const ahead = queue.cutoff + queue.learnAheadSecs;
+            if (entry.due <= ahead && main.length === 0 && intraday.length) {
+                const next = intraday[0];
+                if (next.due >= entry.due && next.due + 1 < ahead) entry.due = next.due + 1;
+            }
+            if (entry.due <= ahead) counts.learning++;
+            const key = (e) => [e.reps === 0 ? 1 : 0, e.due];
+            const after = (e) => { const a = key(e); const b = key(entry); return a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1]); };
+            let index = 0;
+            while (index < intraday.length && after(intraday[index])) index++;
+            intraday.splice(index, 0, entry);
+        }
+        return presentQueue(moveCutoff(Object.assign({}, queue, { counts, main, intraday }), nowSecs));
     }
 
     // Grade a Card in a Deck: Anki's answer_card_inner without the review log. Answers
@@ -919,7 +989,7 @@
     const Scheduler = {
         CardType, CardQueue, Grade, ReviewMix, DEFAULT_OPTIONS,
         newCard, answerCard, nextIntervals, timing,
-        studyDay, buildQueue, gradeCard, buildBalancer,
+        studyDay, buildQueue, answerQueue, refreshQueue, gradeCard, buildBalancer,
         // For the Node test seam: Anki's internals under test.
         internals: {
             stateContext, learningSteps, maybeRoundInDays, nextStates, passingReviewIntervals, withReviewFuzz,
