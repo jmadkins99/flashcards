@@ -289,6 +289,25 @@
                 });
             }
 
+            // Takes back the last Grade: the Cards, the Study day's history and any
+            // buried Sibling go back as they were. One level: nothing is left to undo.
+            function undo() {
+                if (!lastUndo) return;
+                const { deckId, cards, history } = lastUndo;
+                lastUndo = null;
+                const back = new Map(cards.map((c) => [c.id, c]));
+                const histories = { ...state.histories };
+                if (history) histories[deckId] = history; else delete histories[deckId];
+                commit({ ...state, cards: state.cards.map((c) => back.get(c.id) || c), histories });
+            }
+
+            // Forgets the last Grade, as when Josh leaves the Deck.
+            function clearUndo() {
+                if (!lastUndo) return;
+                lastUndo = null;
+                listeners.forEach((listener) => listener());
+            }
+
             // Opens a Deck on the Flashcards tab, which remembers it.
             const openDeck = (deckId) => commit({ ...state, openDeckId: deckId });
 
@@ -314,5 +333,7 @@
                 grade,
                 openDeck,
                 getUndo: () => lastUndo,
+                undo,
+                clearUndo,
             };
         })();

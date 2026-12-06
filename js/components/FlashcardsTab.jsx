@@ -39,6 +39,15 @@
             );
         }
 
+        // The header's Undo pill: there while the last Grade can be taken back.
+        function UndoPill() {
+            const { useState, useEffect } = React;
+            const [, setStore] = useState(0);
+            useEffect(() => Store.subscribe(() => setStore((n) => n + 1)), []);
+            if (!Store.getUndo()) return null;
+            return <button className="undo-pill" onClick={() => Store.undo()}>Undo</button>;
+        }
+
         function StudyDeck({ deck }) {
             const { useState, useEffect, useRef } = React;
             const [flippedId, setFlippedId] = useState(null);
@@ -48,6 +57,7 @@
             const [editing, setEditing] = useState(false);
 
             useEffect(() => Store.subscribe(() => setStore((n) => n + 1)), []);
+            useEffect(() => () => Store.clearUndo(), []);
 
             const study = Store.studyQueue(deck.id, Date.now());
             const card = study.card;

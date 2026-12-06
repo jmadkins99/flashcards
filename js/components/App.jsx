@@ -39,6 +39,7 @@
                             <div className="wordmark">
                                 <h1>Flashcards</h1>
                             </div>
+                            <UndoPill />
                             <SettingsButton onClick={() => setShowSettings(true)} />
                         </div>
                     </div>
