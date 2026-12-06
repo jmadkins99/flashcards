@@ -342,3 +342,10 @@
             color: #b8b8d0;
             font-weight: 600;
         }
+
+        .deck-counts {
+            margin-top: 4px;
+            font-size: 12px;
+            font-weight: 400;
+            color: #8888a8;
+        }

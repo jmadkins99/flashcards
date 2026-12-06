@@ -23,7 +23,7 @@ async function addDeck(page, name, paste) {
 }
 
 const deckRows = (page) => page.evaluate(() =>
-    Array.from(document.querySelectorAll('.deck-row')).map((r) => r.textContent.trim()));
+    Array.from(document.querySelectorAll('.deck-row .deck-name')).map((r) => r.textContent.trim()));
 const formError = (page) => page.evaluate(() => {
     const e = document.querySelector('.form-error');
     return e ? e.textContent.trim() : null;
@@ -40,4 +40,18 @@ const storedWords = (page, deckName) => page.evaluate((deckName) => {
         .sort((a, b) => a.position - b.position).map((w) => w.text);
 }, deckName);
 
-module.exports = { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords };
+// Everything stored about Words and Cards, parsed.
+const storedWordRecords = (page) => page.evaluate(() => ({
+    words: JSON.parse(storage.getItem('words') || '[]'),
+    cards: JSON.parse(storage.getItem('cards') || '[]'),
+}));
+// The row's New / Learning / Due line.
+const deckCounts = (page, deckName) => page.evaluate((deckName) => {
+    const row = Array.from(document.querySelectorAll('.deck-row')).find((r) =>
+        r.querySelector('.deck-name').textContent.trim() === deckName);
+    return row.querySelector('.deck-counts').textContent.trim();
+}, deckName);
+// Chrome logs every 404, 5xx and failed request on its own; the app has no say.
+const appErrors = (errors) => errors.filter((e) => !/Failed to load resource/.test(e));
+
+module.exports = { storedWordRecords, deckCounts, appErrors, NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords };
