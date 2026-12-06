@@ -72,15 +72,19 @@ const geometry = (page) => page.evaluate(() => {
         eq((await geometry(page)).atEnd, true, 'the end of the Definition can be reached');
 
         // Up flips a Card not yet flipped, and Grades Easy one that is.
-        const before = (await shown(page)).hints.length;
+        const flipped = (await shown(page)).hints.length > 0;
         await touchDrag(page, '.study-side-label', 0, -180, 'end');
-        await waitFor(page, 'the label swipe to act', (id, before) => {
-            const card = document.querySelector('.study-card:not(.leaving)');
-            return card.dataset.cardId !== id || card.querySelectorAll('.grade-hint').length !== before;
-        }, id, before);
-
-        // A Card that opened on the Definition shows its Word once flipped.
-        if (!wordFirst) eq(await wordSize(), '34px', 'a Word that fits keeps its normal size');
+        if (flipped) {
+            await waitFor(page, 'the Card to be Graded Easy', (id) => document.querySelector('.study-card:not(.leaving)').dataset.cardId !== id, id);
+            eq((await storedCards(page)).find((c) => c.id === id).reps, 1, 'the swipe Graded the flipped Card');
+        } else {
+            // A Card that opened on the Definition shows its Word once flipped.
+            await waitFor(page, 'the same Card to flip to its Word', (id) => {
+                const card = document.querySelector('.study-card:not(.leaving)');
+                return card.dataset.cardId === id && card.querySelectorAll('.grade-hint').length === 4 && !!card.querySelector('.study-word');
+            }, id);
+            eq(await wordSize(), '34px', 'a Word that fits keeps its normal size');
+        }
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: a long Definition scrolls and the swipe still works.');
