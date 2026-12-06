@@ -1,6 +1,6 @@
 // What this test covers
 // ----------------------
-// Delete removes the Failed word, leaves a tombstone, and the gear dot goes.
+// Delete removes the Failed word and any Cards synced in for it, leaves a tombstone, and the gear dot goes.
 
 const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
@@ -27,6 +27,8 @@ const { openSettings, tapIn, typeIn, listed } = require('../lib/failed');
         await waitFor(page, 'both to fail', () => JSON.parse(storage.getItem('words')).filter((w) => w.fetchStatus === 'failed').length === 2);
         await openSettings(page);
         const junkId = (await storedWordRecords(page)).words.find((w) => w.text === 'junk').id;
+        await page.evaluate((id) => Store.applyCloud((state) => ({ ...state, cards: [...state.cards, { id: '1', wordId: id, ord: 0, type: 0,
+            queue: 0, due: 0, interval: 0, easeFactor: 0, reps: 0, lapses: 0, remainingSteps: 0, modified: 1 }] })), junkId);
         await tapIn(page, 'junk', 'Delete');
         await waitFor(page, 'junk to leave the list', () => document.querySelectorAll('.failed-word').length === 1);
         eq(await listed(page), ['keep'], 'only the other word is left');
@@ -35,6 +37,7 @@ const { openSettings, tapIn, typeIn, listed } = require('../lib/failed');
             tombstones: JSON.parse(storage.getItem('tombstones')),
         }));
         eq(stored.words, ['keep'], 'the Word is gone from the Deck');
+        eq(await page.evaluate(() => JSON.parse(storage.getItem('cards')).length), 0, 'and so are the Cards that synced in for it');
         eq(stored.tombstones.map((t) => t.id), [junkId], 'a tombstone records the deletion');
         eq(typeof stored.tombstones[0].deleted, 'number', 'with its deletion time');
 
