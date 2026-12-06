@@ -76,7 +76,7 @@
                 if (paintFrame.current === null) paintFrame.current = requestAnimationFrame(paint);
             };
 
-            const onPointerUp = () => {
+            const release = (cancelled) => {
                 const g = gesture.current;
                 gesture.current = null;
                 cancelAnimationFrame(paintFrame.current);
@@ -102,7 +102,7 @@
                     const flicked = Math.abs(g.vy) > FLICK_SPEED && Math.abs(g.dy) > FLICK_MIN_PIXELS;
                     if (far || flicked) direction = g.dy > 0 ? 'down' : 'up';
                 }
-                if (!direction) return;
+                if (!direction || cancelled) return;
                 if (!flipped) {
                     if (direction === 'up') onFlip();
                     return;
@@ -110,11 +110,16 @@
                 onGrade(direction, { dx: g.dx, dy: g.dy });
             };
 
+            const onPointerUp = () => release(false);
+            // The browser took the gesture over (a scroll, a call): the Card
+            // springs back and nothing is Graded.
+            const onPointerCancel = () => release(true);
+
             const stageProps = {
                 onPointerDown,
                 onPointerMove,
                 onPointerUp,
-                onPointerCancel: onPointerUp,
+                onPointerCancel,
             };
             return { stageProps, cardRef };
         }
