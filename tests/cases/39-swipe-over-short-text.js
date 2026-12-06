@@ -48,10 +48,15 @@ const NOW = '2026-12-07T10:00:00-07:00';
             await waitForOtherCard(page, card.id);
             graded[direction] = card.id;
         }
+        // A learning delay of `step` minutes is fuzzed by up to 25%, at most 5 minutes
+        // (js/scheduler.js learningIvlWithFuzz), and never shortened; the clock has
+        // ticked since NOW by `elapsed` at most.
         const now = Date.parse(NOW) / 1000;
+        const elapsed = (await page.evaluate(() => Date.now())) / 1000 - now;
         const minutesOut = (card, step) => {
             const minutes = (card.due - now) / 60;
-            return minutes >= step * 0.9 && minutes <= step * 1.25 + 0.5 ? 'ok' : minutes;
+            const fuzz = Math.min(step * 0.25, 5);
+            return minutes >= step && minutes < step + fuzz + elapsed / 60 ? 'ok' : minutes;
         };
         const cards = new Map((await storedCards(page)).map((c) => [c.id, c]));
         const easy = cards.get(graded.up);
@@ -59,7 +64,7 @@ const NOW = '2026-12-07T10:00:00-07:00';
         const good = cards.get(graded.right);
         eq([good.type, good.remainingSteps, minutesOut(good, 10)], [1, 1, 'ok'], 'right over the text Graded Good');
         const hard = cards.get(graded.left);
-        eq([hard.type, hard.remainingSteps, minutesOut(hard, 6)], [1, 2, 'ok'], 'left over the text Graded Hard');
+        eq([hard.type, hard.remainingSteps, minutesOut(hard, 5.5)], [1, 2, 'ok'], 'left over the text Graded Hard');
         const again = cards.get(graded.down);
         eq([again.type, again.remainingSteps, minutesOut(again, 1)], [1, 2, 'ok'], 'down over the text Graded Again');
 

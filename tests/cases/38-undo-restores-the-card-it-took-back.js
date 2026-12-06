@@ -52,11 +52,13 @@ async function gradeEasy(page) {
         const second = (await shown(page)).id;
         await gradeEasy(page);
         const third = (await shown(page)).id;
+        const thirdBefore = (await storedCards(page)).find((c) => c.id === third);
         await gradeEasy(page);
         const fourth = (await shown(page)).id;
         await tap(page, '.undo-pill');
         await waitFor(page, 'the pill to go', () => !document.querySelector('.undo-pill'));
         eq((await shown(page)).id, third, 'Undo shows the Card Graded last, not another one');
+        eq((await storedCards(page)).find((c) => c.id === third), thirdBefore, 'Undo took its Grade out of the schedule');
         await gradeEasy(page);
         eq((await shown(page)).id, fourth, 'the Card that followed it before follows it again');
         await gradeEasy(page);
