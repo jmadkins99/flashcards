@@ -3,7 +3,8 @@
 // Undo puts the Graded Card back at the front of the queue, as Anki does, even
 // when the Deck mixes New and Review Cards. Two Words are learned on day one;
 // on day five their Review Cards are due among the New ones. Grade two Cards,
-// Undo, and the Card Graded last is the one on screen again.
+// Undo, and the Card Graded last is the one on screen again, followed by the
+// Card that followed it before.
 
 const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
@@ -11,7 +12,7 @@ const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/brow
 const { eq } = require('../lib/assert');
 const { setNow, backgroundFor } = require('../lib/clock');
 const { dictionary } = require('../lib/dictionary');
-const { addDeck, appErrors } = require('../lib/decks');
+const { addDeck, waitForDeckCounts, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, swipeDirection, waitForOtherCard, storedCards } = require('../lib/study');
 
 const NOW = '2026-12-07T10:00:00-07:00';
@@ -36,7 +37,7 @@ async function gradeEasy(page) {
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         await addDeck(page, 'Vocab', 'one\ntwo\nthree\nfour\nfive\nsix');
-        await waitFor(page, 'every Definition', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));
+        await waitForDeckCounts(page, 'Vocab', 'New 6 · Learning 0 · Due 0');
         await openDeck(page, 'Vocab');
 
         await gradeEasy(page);
@@ -50,9 +51,12 @@ async function gradeEasy(page) {
         await gradeEasy(page);
         const second = (await shown(page)).id;
         await gradeEasy(page);
+        const third = (await shown(page)).id;
         await tap(page, '.undo-pill');
         await waitFor(page, 'the pill to go', () => !document.querySelector('.undo-pill'));
         eq((await shown(page)).id, second, 'Undo shows the Card Graded last, not another one');
+        await gradeEasy(page);
+        eq((await shown(page)).id, third, 'the Card that followed it before follows it again');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: Undo restores the Card it took back to the front.');

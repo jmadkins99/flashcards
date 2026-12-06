@@ -51,6 +51,12 @@ const deckCounts = (page, deckName) => page.evaluate((deckName) => {
         r.querySelector('.deck-name').textContent.trim() === deckName);
     return row.querySelector('.deck-counts').textContent.trim();
 }, deckName);
+// Waits for the named Deck's row to show these counts, as Josh would see them.
+const waitForDeckCounts = (page, deckName, counts) => waitFor(page, 'the ' + deckName + ' row to show ' + counts, (deckName, counts) => {
+    const row = Array.from(document.querySelectorAll('.deck-row')).find((r) =>
+        r.querySelector('.deck-name').textContent.trim() === deckName);
+    return !!row && row.querySelector('.deck-counts').textContent.trim() === counts;
+}, deckName, counts);
 // Chrome logs every 404, 5xx and failed request on its own; the app has no say.
 const appErrors = (errors) => errors.filter((e) => !/Failed to load resource/.test(e));
 
@@ -82,4 +88,4 @@ async function menuTap(page, deckName, item) {
     await tap(page, '.deck-menu .deck-btn', { text: item });
 }
 
-module.exports = { rowTap, fillAddWords, menuTap, storedWordRecords, deckCounts, appErrors, NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords };
+module.exports = { waitForDeckCounts, rowTap, fillAddWords, menuTap, storedWordRecords, deckCounts, appErrors, NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords };

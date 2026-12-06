@@ -279,7 +279,10 @@
             white-space: pre-line;
             overflow-wrap: anywhere;
             min-height: 0;
-            overflow-y: hidden;
+            /* Both axes: overflow-y alone makes overflow-x compute to auto, and
+               Chrome then lets a horizontal drag over the text pan instead of
+               reaching the stage's touch-action: none. */
+            overflow: hidden;
             overscroll-behavior: contain;
         }
 
