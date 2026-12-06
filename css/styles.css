@@ -334,6 +334,10 @@
         }
 
         .deck-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
             padding: 14px 16px;
             margin-bottom: 8px;
             background: #0d0d1a;
@@ -341,6 +345,40 @@
             border-radius: 12px;
             color: #b8b8d0;
             font-weight: 600;
+        }
+
+        .deck-row-main {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .deck-btn {
+            padding: 8px 12px;
+            background: #1a1a2a;
+            border: 1px solid #2a2a3a;
+            color: #8a8aa0;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .deck-menu {
+            flex-basis: 100%;
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .modal-text {
+            color: #8a8aa0;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        .modal-btn.danger {
+            color: #c96a6a;
+            border-color: #c96a6a;
         }
 
         .deck-counts {

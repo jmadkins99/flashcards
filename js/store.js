@@ -6,8 +6,9 @@
         // it. A Word with a Definition has exactly two Cards, starting as Anki's
         // new Card: { id, wordId, side: 'word' | 'definition', type, queue, due,
         // interval, ease, reps, lapses, remainingSteps, modified }, both with
-        // due = the Word's position. Deleting a Failed word leaves a tombstone
-// { id, deleted } so a device that missed the deletion can't bring it back.
+        // due = the Word's position. Deleting a Deck or a Word leaves a tombstone
+        // { id, kind: 'deck' | 'word', deleted } so that sync can make the
+        // deletion stick.
         const NEW_CARDS_PER_DAY = 20;
 
         const Store = (() => {
@@ -45,6 +46,57 @@
                 }));
                 commit({ ...state, decks: [...state.decks, deck], words: [...state.words, ...words] });
                 return { added: words.length, skipped: parsed.skipped };
+            }
+
+            // Adds a Paste's Words to a Deck, after its existing Words. Returns
+            // { error } and changes nothing, or { added, skipped }.
+            function addWords(deckId, pasteText) {
+                const deck = state.decks.find((d) => d.id === deckId);
+                const existing = state.words.filter((w) => w.deckId === deckId).map((w) => w.text);
+                const parsed = parsePaste(pasteText, existing);
+                if (parsed.error) return { error: parsed.error };
+
+                let nextPosition = deck.nextPosition;
+                const now = Date.now();
+                const words = parsed.words.map((text) => ({
+                    id: newId(), deckId, text, definition: null,
+                    fetchStatus: 'pending', position: nextPosition++, modified: now,
+                }));
+                commit({
+                    ...state,
+                    decks: state.decks.map((d) => d.id === deckId ? { ...d, nextPosition } : d),
+                    words: [...state.words, ...words],
+                });
+                return { added: words.length, skipped: parsed.skipped };
+            }
+
+            // Renames a Deck. Returns { error } and changes nothing, or {}.
+            function renameDeck(deckId, name) {
+                name = name.trim();
+                if (!name) return { error: 'Enter a deck name.' };
+                if (state.decks.some((d) => d.id !== deckId && d.name.toLowerCase() === name.toLowerCase())) {
+                    return { error: `A deck named "${name}" already exists.` };
+                }
+                commit({ ...state, decks: state.decks.map((d) => d.id === deckId ? { ...d, name } : d) });
+                return {};
+            }
+
+            // Removes a Deck with its Words and Cards, leaving a tombstone for
+            // the Deck and for each Word.
+            function deleteDeck(deckId) {
+                const gone = new Set(state.words.filter((w) => w.deckId === deckId).map((w) => w.id));
+                const deleted = Date.now();
+                const tombstones = [
+                    ...state.tombstones,
+                    { id: deckId, kind: 'deck', deleted },
+                    ...[...gone].map((id) => ({ id, kind: 'word', deleted })),
+                ];
+                commit({
+                    decks: state.decks.filter((d) => d.id !== deckId),
+                    words: state.words.filter((w) => w.deckId !== deckId),
+                    cards: state.cards.filter((c) => !gone.has(c.wordId)),
+                    tombstones,
+                });
             }
 
             const newCard = (word, side) => ({
@@ -127,7 +179,7 @@
                 commit({
                     ...state,
                     words: state.words.filter((w) => w.id !== wordId),
-                    tombstones: [...state.tombstones, { id: wordId, deleted: Date.now() }],
+                    tombstones: [...state.tombstones, { id: wordId, kind: 'word', deleted: Date.now() }],
                 });
             }
 
@@ -144,6 +196,9 @@
                 getState: () => state,
                 subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
                 addDeck,
+                addWords,
+                renameDeck,
+                deleteDeck,
                 pendingWords,
                 setDefinition,
                 setFailed,
