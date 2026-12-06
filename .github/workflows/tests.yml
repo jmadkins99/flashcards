@@ -39,9 +39,14 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - uses: actions/setup-java@v4 # case 80's Firebase emulators run on Java
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Run tests
         working-directory: tests
         env:
+          TEST_CASE_TIMEOUT: 300 # case 80 may download the emulators first
           TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: bash run.sh
 

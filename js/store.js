@@ -311,8 +311,13 @@
             // Opens a Deck on the Flashcards tab, which remembers it.
             const openDeck = (deckId) => commit({ ...state, openDeckId: deckId });
 
+            // Lets sync (js/sync.js) land what another device changed: `update`
+            // takes the state and returns the next one.
+            const applyCloud = (update) => commit(update(state));
+
             return {
                 getState: () => state,
+                applyCloud,
                 subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
                 addDeck,
                 addWords,

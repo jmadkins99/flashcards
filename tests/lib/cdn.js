@@ -37,9 +37,12 @@ const CDN_MAP = {
 // fails as a loud 502 instead of quietly reaching the network.
 const CDN_HOSTS = new Set(['unpkg.com', 'cdn.jsdelivr.net']);
 
-// Firebase's SDK host is deliberately NOT mapped: the app will gate its SDK
-// load on the namespace and make zero gstatic requests under
-// 'flashcards-local:', which is what the tests run in.
+// Firebase's SDK host is mapped only for the sync cases, which opt in to
+// Firebase (js/sync.js): any other page makes zero gstatic requests. The SDK
+// comes from the `firebase` npm package, which package.json pins at the
+// version js/sync.js loads; a request for another version or file is a loud
+// 502.
+const FIREBASE_SDK = /^\/firebasejs\/10\.14\.1\/(firebase-[a-z-]+-compat\.js)$/;
 
 // Fail at setup time, not request time. An interception that never resolves
 // hangs `waitUntil: 'networkidle0'` until timeout with no useful message.
@@ -60,6 +63,19 @@ async function installCdnShim(page) {
         let url;
         try { url = new URL(req.url()); } catch (_) { return req.continue(); }
         if (url.hostname === DICTIONARY_HOST) return answer(page, req, url);
+        if (url.hostname === 'www.gstatic.com') {
+            const file = FIREBASE_SDK.exec(url.pathname);
+            const local = file && path.join(NODE_MODULES, 'firebase', file[1]);
+            if (!local || !fs.existsSync(local)) {
+                return req.respond({ status: 502, contentType: 'text/plain', body: 'unmapped Firebase SDK url: ' + req.url() });
+            }
+            return req.respond({
+                status: 200,
+                contentType: 'application/javascript',
+                headers: { 'Access-Control-Allow-Origin': '*' },
+                body: fs.readFileSync(local),
+            });
+        }
         if (!CDN_HOSTS.has(url.hostname)) return req.continue();
 
         const rel = CDN_MAP[url.hostname + url.pathname];

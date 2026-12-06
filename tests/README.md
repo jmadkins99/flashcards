@@ -66,6 +66,16 @@ requests from there, so the suite needs no network and tests the versions
 `index.html` asks for. React stays on 18 (19 dropped the UMD builds) and Babel
 on 7.
 
+### Sync cases
+
+Case 80 runs `sync/sync.js` inside `firebase emulators:exec` (the Auth and
+Firestore emulators with `firebase/firestore.rules`; needs Java 21+ and ports
+9199 and 8180, so no other case may use them). The page opts in to Firebase
+with `localStorage 'flashcards.firebaseDev'`, and `lib/cdn.js` serves the
+Firebase SDK from the `firebase` npm package. Case 81 checks that without the
+opt-in Firebase stays off. To try sync by hand, run `bash tests/emulators.sh`
+and set that key in the page.
+
 ## CI
 
 `.github/workflows/tests.yml`: four `shard` jobs run the suite, `guardrails`
