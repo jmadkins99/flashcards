@@ -34,7 +34,7 @@ const NOW = '2026-12-07T10:00:00-07:00';
         await openDeck(page, 'Vocab');
 
         const first = await shown(page);
-        eq(await page.evaluate(() => document.querySelectorAll('.study button').length), 0, 'there are no Grade buttons');
+        eq(await page.evaluate(() => document.querySelectorAll('.study button:not(.edit-pencil)').length), 0, 'there are no Grade buttons');
         for (const [dx, dy] of [[180, 0], [-180, 0], [0, 180]]) {
             await swipe(page, dx, dy);
             await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

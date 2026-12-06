@@ -54,6 +54,7 @@
             const [leaving, setLeaving] = useState([]);
             const [, tick] = useState(0);
             const [, setStore] = useState(0);
+            const [editing, setEditing] = useState(false);
 
             useEffect(() => Store.subscribe(() => setStore((n) => n + 1)), []);
             useEffect(() => () => Store.clearUndo(), []);
@@ -92,8 +93,14 @@
                 onGrade: grade,
             });
 
+            const editedWord = editing && card ? Store.getState().words.find((w) => w.id === card.wordId) : null;
+
             return (
                 <div className="study">
+                    {card && (
+                        <button className="edit-pencil" aria-label="Edit word" onClick={() => setEditing(true)}>✎</button>
+                    )}
+                    {editedWord && <EditWordModal key={editedWord.id} word={editedWord} onClose={() => setEditing(false)} />}
                     <div className="study-stage" {...stageProps}>
                         {leaving.map((exit) => (
                             <div
