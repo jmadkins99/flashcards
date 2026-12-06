@@ -16,11 +16,16 @@
 
         // The header's Settings button: .settings-btn sets currentColor to
         // var(--accent-hi), so the gear follows the day's accent, and
-        // aria-label="Settings" gives a screen reader a word.
+        // aria-label="Settings" gives a screen reader a word. When there are
+        // Failed words, a dot in the accent colour carries their count.
         function SettingsButton({ onClick }) {
+            const { useState, useEffect } = React;
+            const [failed, setFailed] = useState(Store.failedWords().length);
+            useEffect(() => Store.subscribe(() => setFailed(Store.failedWords().length)), []);
             return (
                 <button className="settings-btn" aria-label="Settings" onClick={onClick}>
                     <GearIcon />
+                    {failed > 0 && <span className="settings-dot" aria-label={`${failed} failed words`}>{failed}</span>}
                 </button>
             );
         }

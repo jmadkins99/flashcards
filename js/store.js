@@ -128,14 +128,28 @@
                     deckIndex.get(a.deckId) - deckIndex.get(b.deckId) || a.position - b.position);
             }
 
-            // Gives a waiting Word its Definition and its two Cards.
-            function setDefinition(wordId, definition) {
-                if (!isPending(state.words.find((w) => w.id === wordId))) return;
+            const isFailed = (word) => !!word && word.fetchStatus === 'failed';
+
+            // Gives a waiting or Failed word its Definition and its two Cards,
+            // at the Word's position.
+            function giveDefinition(wordId, definition, allowed) {
+                if (!allowed(state.words.find((w) => w.id === wordId))) return;
                 const now = Date.now();
                 const words = state.words.map((w) => w.id !== wordId ? w :
                     { ...w, definition, fetchStatus: 'done', modified: now });
                 const word = words.find((w) => w.id === wordId);
                 commit({ ...state, words, cards: [...state.cards, newCard(word, 0), newCard(word, 1)] });
+            }
+
+            const setDefinition = (wordId, definition) => giveDefinition(wordId, definition, isPending);
+
+            // Gives a Failed word a hand-typed Definition. Returns { error } and
+            // changes nothing when the text is blank.
+            function setHandDefinition(wordId, definition) {
+                definition = definition.trim();
+                if (!definition) return { error: 'Enter a definition.' };
+                giveDefinition(wordId, definition, isFailed);
+                return {};
             }
 
             // Makes a waiting Word a Failed word, with no Cards.
@@ -144,6 +158,43 @@
                 const words = state.words.map((w) => w.id !== wordId ? w :
                     { ...w, fetchStatus: 'failed', modified: Date.now() });
                 commit({ ...state, words });
+            }
+
+            const failedWords = () => state.words.filter(isFailed);
+
+            const setFailedWord = (wordId, change) => commit({
+                ...state,
+                words: state.words.map((w) => w.id !== wordId ? w : { ...w, ...change, modified: Date.now() }),
+            });
+
+            // Puts a Failed word back to waiting, so the fetcher asks again.
+            function retryWord(wordId) {
+                if (isFailed(state.words.find((w) => w.id === wordId))) setFailedWord(wordId, { fetchStatus: 'pending' });
+            }
+
+            // Saves a new spelling for a Failed word and sends it to be fetched
+            // again. Returns { error } and changes nothing when the text is blank
+            // or is another Word in the Deck (ignoring case).
+            function fixSpelling(wordId, text) {
+                const word = state.words.find((w) => w.id === wordId);
+                if (!isFailed(word)) return {};
+                text = text.trim();
+                if (!text) return { error: 'Enter a word.' };
+                if (state.words.some((w) => w.id !== wordId && w.deckId === word.deckId
+                        && w.text.toLowerCase() === text.toLowerCase())) {
+                    return { error: `"${text}" is already in this deck.` };
+                }
+                setFailedWord(wordId, { text, fetchStatus: 'pending' });
+                return {};
+            }
+
+            function deleteFailedWord(wordId) {
+                if (!isFailed(state.words.find((w) => w.id === wordId))) return;
+                commit({
+                    ...state,
+                    words: state.words.filter((w) => w.id !== wordId),
+                    tombstones: [...state.tombstones, { id: wordId, kind: 'word', deleted: Date.now() }],
+                });
             }
 
             // The Scheduler reads a Card's modified time in epoch seconds as `mod`.
@@ -219,6 +270,11 @@
                 pendingWords,
                 setDefinition,
                 setFailed,
+                failedWords,
+                retryWord,
+                fixSpelling,
+                setHandDefinition,
+                deleteFailedWord,
                 deckCounts,
                 studyQueue,
                 grade,
