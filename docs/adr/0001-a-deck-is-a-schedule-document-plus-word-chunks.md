@@ -1,0 +1,3 @@
+# A Deck is a schedule document plus Word chunks
+
+In Firestore each Deck is stored as one document holding every Card's schedule, plus its Words and Definitions split across chunk documents of about 500 Words each. One document per Card would make every cold open of a large Deck read each Card (a 5,000-Word Deck opened ten times a day would use the whole 50K free daily reads). A single document per Deck would hit Firestore's 1 MiB document limit at about 2,000 Words once Definitions are included. With this split, opening a Deck costs a handful of reads, a Grade rewrites only the small schedule document, and the Word chunks change only when Words are added, edited or deleted.
