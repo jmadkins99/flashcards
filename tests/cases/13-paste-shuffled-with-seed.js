@@ -27,7 +27,15 @@ const { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice
         eq(stored.slice().sort(), pasted.slice().sort(), 'the same Words are stored');
         eq(stored.join() !== pasted.join(), true, 'the stored order differs from the Paste');
 
-        await page.evaluate(() => { storage.removeItem('decks'); storage.removeItem('words'); });
+        // Clear at the start of the next load: the definition fetcher can save
+        // the Store again between a clear made now and the reload.
+        await page.evaluateOnNewDocument(() => {
+            if (sessionStorage.getItem('clear-once')) {
+                sessionStorage.removeItem('clear-once');
+                localStorage.clear();
+            }
+        });
+        await page.evaluate(() => sessionStorage.setItem('clear-once', '1'));
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);
         await addDeck(page, 'Shuffled', pasted.join('\n'));
