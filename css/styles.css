@@ -293,3 +293,52 @@
                 animation: none;
             }
         }
+
+        .input-field {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: #1a1a2a;
+            border: 1px solid #2a2a3a;
+            border-radius: 8px;
+            color: #b8b8d0;
+            font-size: 16px;
+            font-family: inherit;
+            -webkit-appearance: none;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .paste-box {
+            height: 180px;
+            resize: vertical;
+        }
+
+        .form-error {
+            color: #c96a6a;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .add-deck-btn {
+            margin-bottom: 16px;
+        }
+
+        .deck-notice {
+            color: #8a8aa0;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .deck-row {
+            padding: 14px 16px;
+            margin-bottom: 8px;
+            background: #0d0d1a;
+            border: 1px solid #2a2a3a;
+            border-radius: 12px;
+            color: #b8b8d0;
+            font-weight: 600;
+        }
