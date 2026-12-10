@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "nam5",
+    "rules": "firestore.rules"
+  },
+  "emulators": {
+    "auth": { "port": 9299 },
+    "firestore": { "port": 8280 },
+    "hub": { "port": 4411 },
+    "logging": { "port": 4511 },
+    "singleProjectMode": true
+  }
+}

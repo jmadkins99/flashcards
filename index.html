@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- Laid out at 0.75 zoom rather than 1:1.
+
+         Everything in this app is sized in fixed px, so the layout viewport is
+         the only thing that decides how dense the result reads. At
+         initial-scale=1 a phone hands the page ~393 CSS px and the card fills
+         it edge to edge; at 0.75 the layout viewport opens to ~524 px and the
+         same fixed sizes land as the denser view the app was actually tuned
+         on. Nothing inside the stylesheet needs to know.
+
+         A page zoom saved in Safari MULTIPLIES with this rather than replacing
+         it, so a site still holding 75% lands at 0.56 -- and resetting it to
+         100% by hand did not stick; the phone was back at 0.56 every morning.
+         The script under the tag therefore measures the scale the page really
+         got and corrects initial-scale so the product comes out at 0.75
+         whatever Safari has saved. See the script for the arithmetic.
+
+         Side effect worth knowing: @media (max-height: 780px) below keys on the
+         layout viewport, which is now ~1136 px tall on a phone, so the compact
+         chrome it defines no longer fires there. That block is now effectively
+         desktop-and-tablet-only. -->
+    <meta name="viewport" content="width=device-width, initial-scale=0.75, maximum-scale=0.75, user-scalable=no">
+    <script>
+        // Hold the page at 0.75 even when Safari has a page zoom saved for the
+        // site. The scale actually applied is the device's width over the
+        // layout viewport's width: 393 / 524 = 0.75 when Safari is at 100%,
+        // 393 / 699 = 0.5625 when it is holding 75%. Screen width is untouched
+        // by page zoom, so dividing the target back out of the measured
+        // product leaves Safari's factor, and initial-scale is set to cancel
+        // it. Touch devices only, since a desktop's screen width says nothing
+        // about its window; a reading within 2% of the target is left alone.
+        (function () {
+            var TARGET = 0.75;
+            var meta = document.querySelector('meta[name="viewport"]');
+            if (!meta || !(navigator.maxTouchPoints > 0)) return;
+            var landscape = window.matchMedia && window.matchMedia('(orientation: landscape)').matches;
+            var deviceWidth = landscape ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+            var layoutWidth = document.documentElement.clientWidth;
+            if (!deviceWidth || !layoutWidth) return;
+            var applied = deviceWidth / layoutWidth;
+            if (Math.abs(applied / TARGET - 1) < 0.02) return;
+            var scale = Math.max(0.5, Math.min(1.5, TARGET * TARGET / applied));
+            scale = Math.round(scale * 1000) / 1000;
+            meta.setAttribute('content', 'width=device-width, initial-scale=' + scale +
+                ', maximum-scale=' + scale + ', user-scalable=no');
+        }());
+    </script>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Flashcards</title>
+    <!-- A card mark in the app's accent purple (#6a5a8a), inlined as a data
+         URI so there is no extra request and nothing to cache-bust. -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%236a5a8a'%3E%3Crect x='2' y='6' width='28' height='20' rx='4'/%3E%3C/g%3E%3C/svg%3E">
+    <!-- Sets the day's accent custom properties on <html>. Must stay a plain
+         script above the stylesheet: everything below is text/babel, which
+         Babel transforms asynchronously, so a palette applied from there would
+         flash the default purple before landing. -->
+    <script src="js/accentColor.js?v=13"></script>
+    <script>
+        (function () {
+            var icon = document.querySelector("link[rel='icon']");
+            if (!icon) return;
+            var dev = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+            var tint = dev ? '#ffffff' : (window.accentColor && window.accentColor.paletteFor(new Date()).muted);
+            if (tint) icon.setAttribute('href', icon.getAttribute('href').replace('%236a5a8a', '%23' + tint.slice(1)));
+        }());
+    </script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7/babel.min.js"></script>
+    <link rel="stylesheet" href="css/styles.css?v=13">
+</head>
+<body>
+    <div id="root"></div>
+
+    <script src="js/scheduler.js?v=13"></script>
+    <script type="text/babel" src="js/utils.js?v=13"></script>
+    <script type="text/babel" src="js/pasteParser.js?v=13"></script>
+    <script type="text/babel" src="js/store.js?v=13"></script>
+    <script type="text/babel" src="js/sync.js?v=13"></script>
+    <script type="text/babel" src="js/definitions.js?v=13"></script>
+    <script type="text/babel" src="js/components/SettingsModal.jsx?v=13"></script>
+    <script type="text/babel" src="js/components/SettingsButton.jsx?v=13"></script>
+    <script type="text/babel" src="js/components/SwipeRail.jsx?v=13"></script>
+    <script type="text/babel" src="js/components/AddDeckModal.jsx?v=13"></script>
+    <script type="text/babel" src="js/components/DeckModals.jsx?v=13"></script>
+    <script type="text/babel" src="js/components/DecksTab.jsx?v=13"></script>
+    <script type="text/babel" src="js/components/FlashcardsTab.jsx?v=13"></script>
+    <script type="text/babel" src="js/components/App.jsx?v=13"></script>
+</body>
+</html>

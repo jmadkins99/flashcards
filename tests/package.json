@@ -1,0 +1,16 @@
+{
+  "name": "flashcards-tests",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Integration tests for flashcards",
+  "scripts": {
+    "test": "bash run.sh"
+  },
+  "devDependencies": {
+    "@babel/standalone": "^7",
+    "firebase": "^10.14.1",
+    "puppeteer-core": "^22.0.0",
+    "react": "^18",
+    "react-dom": "^18"
+  }
+}
