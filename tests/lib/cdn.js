@@ -66,8 +66,13 @@ async function installCdnShim(page) {
         if (url.hostname === 'www.gstatic.com') {
             const file = FIREBASE_SDK.exec(url.pathname);
             const local = file && path.join(NODE_MODULES, 'firebase', file[1]);
-            if (!local || !fs.existsSync(local)) {
+            if (!local) {
                 return req.respond({ status: 502, contentType: 'text/plain', body: 'unmapped Firebase SDK url: ' + req.url() });
+            }
+            if (!fs.existsSync(local)) {
+                const msg = 'the firebase package is not installed in tests/node_modules (needed for ' + req.url() + '). Run: cd tests && npm install';
+                console.error(msg);
+                return req.respond({ status: 502, contentType: 'text/plain', body: msg });
             }
             return req.respond({
                 status: 200,

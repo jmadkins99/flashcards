@@ -60,7 +60,8 @@ the real one.
 ### Requirements
 
 Node, Chrome (found in the usual places; `CHROME_PATH` overrides) and the npm
-packages `run.sh` installs on first run. `tests/node_modules` holds React,
+packages `run.sh` installs on first run and again whenever `package.json` names a
+package that `node_modules` lacks (`tools/screens.js` doesn't install: it stops and says to run `cd tests && npm install`). `tests/node_modules` holds React,
 ReactDOM and @babel/standalone because `lib/cdn.js` answers the app's unpkg
 requests from there, so the suite needs no network and tests the versions
 `index.html` asks for. React stays on 18 (19 dropped the UMD builds) and Babel

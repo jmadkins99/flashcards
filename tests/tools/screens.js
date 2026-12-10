@@ -30,6 +30,14 @@
 
 const fs = require('fs');
 const path = require('path');
+const TESTS = path.join(__dirname, '..');
+const pkg = require(path.join(TESTS, 'package.json'));
+const stale = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
+    .filter((n) => !fs.existsSync(path.join(TESTS, 'node_modules', n, 'package.json')));
+if (stale.length) {
+    console.error('Test dependencies are not installed (' + stale.join(', ') + '). Run: cd tests && npm install');
+    process.exit(1);
+}
 const LIB = path.join(__dirname, '..', 'lib');
 const { launch, waitForApp, tap } = require(path.join(LIB, 'browser'));
 const { start } = require(path.join(LIB, 'server'));
