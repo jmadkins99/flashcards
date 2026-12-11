@@ -9,8 +9,8 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { addDeck, deckCounts, storedWordRecords, appErrors } = require('../lib/decks');
-const { openDeck, shown, flip, swipeDirection, storedCards } = require('../lib/study');
+const { addDeck, addCards, deckCounts, storedWordRecords, appErrors } = require('../lib/decks');
+const { goToTab, openDeck, shown, flip, swipeDirection, storedCards } = require('../lib/study');
 const { setNow, backgroundFor } = require('../lib/clock');
 const { openSheet, sheetButton } = require('../lib/edit');
 
@@ -49,6 +49,12 @@ const HOUR = 3600 * 1000;
         await sheetButton(page, 'Delete card');
         eq(await page.evaluate(() => document.querySelector('.modal-text').textContent.trim()),
             'This removes the card and its reverse.', 'the confirm names the card and its reverse');
+
+        await sheetButton(page, 'Cancel');
+        await sheetButton(page, 'Cancel');
+        await goToTab(page, 'Decks');
+        await addCards(page, 'Vocab', [['verbose', 'wordy']]);
+        eq((await storedWordRecords(page)).cards.map((c) => c.ord).sort(), [0, 0, 1, 1], 'a Card added after the reload still gets both Directions');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: Study both ways gives Forward and Reverse Directions.');

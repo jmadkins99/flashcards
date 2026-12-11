@@ -10,7 +10,7 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { addDeck, deckCounts, storedWordRecords, appErrors, BOTH_WAYS } = require('../lib/decks');
+const { addDeck, addCards, deckCounts, storedWordRecords, appErrors, BOTH_WAYS } = require('../lib/decks');
 const { openDeck, shown, flip } = require('../lib/study');
 const { openSheet, sheetButton } = require('../lib/edit');
 
@@ -43,6 +43,9 @@ const confirmText = (page) => page.evaluate(() => document.querySelector('.modal
         await waitForApp(page);
         await check('after a reload');
         eq(await deckCounts(page, 'Facts'), 'New 2 · Learning 0 · Due 0', 'the counts after a reload');
+
+        await addCards(page, 'Facts', [['gamma', 'third letter']]);
+        eq((await storedWordRecords(page)).cards.map((c) => c.ord), [0, 0, 0], 'a Card added after the reload still gets one Direction');
 
         await openDeck(page, 'Facts');
         const front = await shown(page);
