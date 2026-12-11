@@ -4,12 +4,13 @@
         function AddDeckModal({ onClose }) {
             const { useState } = React;
             const [name, setName] = useState('');
+            const [bothWays, setBothWays] = useState(false);
             const [error, setError] = useState('');
             const [file, setFile] = useState(null);
             const [shuffle, setShuffle] = useState(true);
 
             const submit = () => {
-                const result = file ? Store.addDeck(name, file.text, shuffle) : Store.addDeck(name);
+                const result = file ? Store.addDeck(name, bothWays, file.text, shuffle) : Store.addDeck(name, bothWays);
                 if (result.error) { setError(result.error); return; }
                 onClose();
             };
@@ -26,6 +27,15 @@
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                         />
+                        <label className="switch-row">
+                            <input
+                                type="checkbox"
+                                aria-label="Study both ways"
+                                checked={bothWays}
+                                onChange={(e) => setBothWays(e.target.checked)}
+                            />
+                            Study both ways
+                        </label>
                         <ImportPicker shuffle={shuffle} onShuffle={setShuffle} fileName={file && file.name}
                             onText={(text, name) => setFile({ text, name })} />
                         {error && <div className="form-error">{error}</div>}

@@ -123,7 +123,7 @@
                     <div className="modal-overlay">
                         <div className="modal">
                             <div className="modal-title">Delete {word.text}?</div>
-                            <p className="modal-text">This removes the card and both its directions.</p>
+                            <p className="modal-text">{Store.studiesBothWays(word.deckId) ? 'This removes the card and its reverse.' : 'This removes the card.'}</p>
                             <button className="modal-btn danger" onClick={() => { Store.deleteCard(word.id); onClose(); }}>Delete</button>
                             <button className="modal-btn" onClick={() => setConfirming(false)}>Cancel</button>
                         </div>

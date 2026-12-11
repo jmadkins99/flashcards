@@ -472,6 +472,14 @@
             margin-bottom: 10px;
         }
 
+        .switch-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+            font-size: 15px;
+        }
+
         .add-deck-btn {
             margin-bottom: 16px;
         }

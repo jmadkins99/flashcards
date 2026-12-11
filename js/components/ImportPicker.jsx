@@ -17,7 +17,7 @@
                     <input ref={input} type="file" accept=".csv,.tsv,.txt" hidden onChange={chosen} aria-label="Import file" />
                     {fileName && <div className="modal-text">{fileName}</div>}
                     <label className="shuffle-option">
-                        <input type="checkbox" checked={shuffle} onChange={(e) => onShuffle(e.target.checked)} />
+                        <input type="checkbox" aria-label="Shuffle" checked={shuffle} onChange={(e) => onShuffle(e.target.checked)} />
                         {' '}Shuffle
                     </label>
                 </div>

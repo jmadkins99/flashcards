@@ -1,6 +1,6 @@
 // What this test covers
 // ----------------------
-// The New Deck sheet has only a name: no Paste box or other field. The Deck it
+// The New Deck sheet has a name and the Study both ways switch (case 17): no Paste box or other field. The Deck it
 // makes is empty, with no Cards to study. (The name rules are case 10.)
 
 const { start } = require('../lib/server');
@@ -22,7 +22,7 @@ const { NAME, pressAdd, sheetClosed, deckCounts, storedWordRecords, appErrors } 
         await tap(page, '.add-deck-btn');
         await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay input'));
         eq(await page.evaluate(() => Array.from(document.querySelectorAll('.modal-overlay input, .modal-overlay textarea, .modal-overlay select'))
-            .map((e) => e.getAttribute('aria-label'))), ['Deck name'], 'the sheet has one field, the name');
+            .map((e) => e.getAttribute('aria-label'))), ['Deck name', 'Study both ways', 'Import file', 'Shuffle'], 'the sheet has the name, the switch and the Import controls');
         await setValue(page, NAME, 'Empty');
         await pressAdd(page);
         await sheetClosed(page);

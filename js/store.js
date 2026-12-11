@@ -7,7 +7,8 @@
         // string, which seeds fuzz), wordId, ord (0 Forward, 1 Reverse), type,
         // queue, due, interval, easeFactor, reps, lapses, remainingSteps,
         // modified }, both with due = the Card's position. A Deck is
-        // { id, name, nextPosition, modified (only once renamed) }. Each Deck
+        // { id, name, nextPosition, bothWays (Study both ways; absent on Decks
+        // made before it, which count as on), modified (only once renamed) }. Each Deck
         // also keeps the Study day's history { day, newStudied, reviewStudied }
         // and the Store remembers which Deck the Flashcards tab has open.
         // Deleting a Deck or a Card leaves a tombstone
@@ -61,10 +62,17 @@
                 listeners.forEach((listener) => listener());
             }
 
-            // Makes a Deck from a name, holding the Cards of `importText` (an Import
-            // file's text) when it has any. Returns { error } and changes nothing,
-            // or { added, skipped }.
-            function addDeck(name, importText, shuffle) {
+            // Whether a Deck studies each Card both ways: a Deck without the
+            // setting counts as on.
+            const studiesBothWays = (deckId) => {
+                const deck = state.decks.find((d) => d.id === deckId);
+                return !deck || deck.bothWays !== false;
+            };
+
+            // Makes a Deck from a name and its Study both ways setting, holding
+            // the Cards of `importText` (an Import file's text) when it has any.
+            // Returns { error } and changes nothing, or { added, skipped }.
+            function addDeck(name, bothWays, importText, shuffle) {
                 name = name.trim();
                 if (!name) return { error: 'Enter a deck name.' };
                 if (state.decks.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
@@ -72,13 +80,14 @@
                 }
                 const parsed = importText === undefined ? { cards: [], skipped: 0 } : parseImport(importText, [], shuffle);
                 if (parsed.error) return { error: parsed.error };
-                const deck = { id: newId(), name, nextPosition: 0 };
+                const deck = { id: newId(), name, nextPosition: 0, bothWays: !!bothWays };
                 commit(withCards({ ...state, decks: [...state.decks, deck] }, deck.id, parsed.cards));
                 return { added: parsed.cards.length, skipped: parsed.skipped };
             }
 
             // The state with these { front, back } Cards added to the Deck after
-            // its existing Cards, each with its Forward and Reverse Directions.
+            // its existing Cards, each with its Forward Direction and,
+            // when the Deck studies both ways, its Reverse one.
             function withCards(base, deckId, cards) {
                 const deck = base.decks.find((d) => d.id === deckId);
                 const words = cards.map(({ front, back }, i) =>
@@ -87,7 +96,7 @@
                     ...base,
                     decks: base.decks.map((d) => d.id === deckId ? { ...d, nextPosition: d.nextPosition + words.length } : d),
                     words: [...base.words, ...words],
-                    cards: [...base.cards, ...words.flatMap((w) => [newCard(w, 0), newCard(w, 1)])],
+                    cards: [...base.cards, ...words.flatMap((w) => deck.bothWays === false ? [newCard(w, 0)] : [newCard(w, 0), newCard(w, 1)])],
                 };
             }
 
@@ -113,8 +122,9 @@
                 return null;
             }
 
-            // Adds a Card to a Deck after its existing Cards. Returns { error } and
-            // changes nothing, or {}.
+            // Adds a Card to a Deck after its existing Cards, with its Forward Direction
+            // and, when the Deck studies both ways, its Reverse one. Returns { error }
+            // and changes nothing, or {}.
             function addCard(deckId, front, back) {
                 front = front.trim();
                 back = back.trim();
@@ -308,6 +318,7 @@
                 applyCloud,
                 subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
                 addDeck,
+                studiesBothWays,
                 addCard,
                 importCards,
                 renameDeck,
