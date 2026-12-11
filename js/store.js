@@ -7,7 +7,8 @@
         // string, which seeds fuzz), wordId, ord (0 Forward, 1 Reverse), type,
         // queue, due, interval, easeFactor, reps, lapses, remainingSteps,
         // modified }, both with due = the Card's position. A Deck is
-        // { id, name, nextPosition, modified (only once renamed) }. Each Deck
+        // { id, name, nextPosition, bothWays (Study both ways; absent on Decks
+        // made before it, which count as on), modified (only once renamed) }. Each Deck
         // also keeps the Study day's history { day, newStudied, reviewStudied }
         // and the Store remembers which Deck the Flashcards tab has open.
         // Deleting a Deck or a Card leaves a tombstone
@@ -61,15 +62,22 @@
                 listeners.forEach((listener) => listener());
             }
 
-            // Makes an empty Deck from a name. Returns { error } and changes
-            // nothing, or {}.
-            function addDeck(name) {
+            // Whether a Deck studies each Card both ways: a Deck without the
+            // setting counts as on.
+            const studiesBothWays = (deckId) => {
+                const deck = state.decks.find((d) => d.id === deckId);
+                return !deck || deck.bothWays !== false;
+            };
+
+            // Makes an empty Deck from a name and its Study both ways setting.
+            // Returns { error } and changes nothing, or {}.
+            function addDeck(name, bothWays) {
                 name = name.trim();
                 if (!name) return { error: 'Enter a deck name.' };
                 if (state.decks.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
                     return { error: `A deck named "${name}" already exists.` };
                 }
-                commit({ ...state, decks: [...state.decks, { id: newId(), name, nextPosition: 0 }] });
+                commit({ ...state, decks: [...state.decks, { id: newId(), name, nextPosition: 0, bothWays: !!bothWays }] });
                 return {};
             }
 
@@ -85,8 +93,8 @@
                 return null;
             }
 
-            // Adds a Card to a Deck after its existing Cards, with its Forward and
-            // Reverse Directions. Returns { error } and changes nothing, or {}.
+            // Adds a Card to a Deck after its existing Cards, with its Forward
+            // Direction and, when the Deck studies both ways, its Reverse one. Returns { error } and changes nothing, or {}.
             function addCard(deckId, front, back) {
                 front = front.trim();
                 back = back.trim();
@@ -98,7 +106,7 @@
                     ...state,
                     decks: state.decks.map((d) => d.id === deckId ? { ...d, nextPosition: d.nextPosition + 1 } : d),
                     words: [...state.words, word],
-                    cards: [...state.cards, newCard(word, 0), newCard(word, 1)],
+                    cards: [...state.cards, newCard(word, 0), ...(studiesBothWays(deckId) ? [newCard(word, 1)] : [])],
                 });
                 return {};
             }
@@ -287,6 +295,7 @@
                 applyCloud,
                 subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
                 addDeck,
+                studiesBothWays,
                 addCard,
                 renameDeck,
                 deleteDeck,

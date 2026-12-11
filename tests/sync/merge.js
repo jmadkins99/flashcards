@@ -116,6 +116,23 @@ const cid = (p, ord) => A0 + p + ord;
             eq((await stored(page, 'words')).map((w) => w.id).sort(), ['w0', 'w1', 'w2'], 'only the finished Cards stay on both devices');
         }
 
+        // Study both ways travels with the Deck, and a Deck document without the
+        // field counts as on.
+        await A.evaluate(() => Store.addDeck('Facts', false));
+        const factsId = await A.evaluate(() => Store.getState().decks.find((d) => d.name === 'Facts').id);
+        await waitCloud(A, 'the Facts Deck with the setting', 'decks/' + factsId, 'd && d.bothWays === false');
+        await waitFor(B, 'the Facts Deck with the setting on B', (id) => {
+            const deck = JSON.parse(storage.getItem('decks')).find((d) => d.id === id);
+            return !!deck && deck.bothWays === false;
+        }, factsId);
+        eq(await B.evaluate((id) => Store.studiesBothWays(id), factsId), false, 'the setting reaches the other device');
+        await A.evaluate(async (deckId) => {
+            const uid = firebase.auth().currentUser.uid;
+            await firebase.firestore().doc('users/' + uid + '/decks/' + deckId).set({ name: 'Bare', nextPosition: 0, history: null, rev: 'bare-1' });
+        }, 'bare');
+        await waitFor(B, 'the Deck document without the field', () => JSON.parse(storage.getItem('decks')).some((d) => d.id === 'bare'));
+        eq(await B.evaluate(() => Store.studiesBothWays('bare')), true, 'a Deck document without the field counts as on');
+
         // Both Grade different Cards while offline.
         await network(A, false);
         await network(B, false);
@@ -191,11 +208,11 @@ const cid = (p, ord) => A0 + p + ord;
         await waitCloud(A, 'the Deck tombstone', 'tombstones/' + DECK, 'd && d.kind === "deck"');
         await waitCloud(A, 'the Deck gone', 'decks/' + DECK, 'd === null');
         await network(B, true);
-        await waitFor(B, 'the Deck to go', () => JSON.parse(storage.getItem('decks')).length === 0);
+        await waitFor(B, 'the Deck to go', () => !JSON.parse(storage.getItem('decks')).some((d) => d.id === 'deck1'));
         await drained(B);
         await drained(A);
         eq([await cloud(A, 'decks/' + DECK), await cloud(A, 'chunks/' + DECK + '-0'), await cloud(A, SCHEDULE)], [null, null, null], "the cloud has none of the Deck's documents");
-        eq([(await stored(A, 'decks')).length, (await stored(A, 'words')).length, (await stored(B, 'words')).length], [0, 0, 0], 'neither device has the Deck back');
+        eq([(await stored(A, 'decks')).filter((d) => d.id === 'deck1').length, (await stored(A, 'words')).length, (await stored(B, 'words')).length], [0, 0, 0], 'neither device has the Deck back');
 
         // The rules refuse creating a deleted Deck's documents.
         const owner = await A.evaluate(() => firebase.auth().currentUser.uid);
