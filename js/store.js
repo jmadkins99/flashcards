@@ -61,16 +61,44 @@
                 listeners.forEach((listener) => listener());
             }
 
-            // Makes an empty Deck from a name. Returns { error } and changes
-            // nothing, or {}.
-            function addDeck(name) {
+            // Makes a Deck from a name, holding the Cards of `importText` (an Import
+            // file's text) when it has any. Returns { error } and changes nothing,
+            // or { added, skipped }.
+            function addDeck(name, importText, shuffle) {
                 name = name.trim();
                 if (!name) return { error: 'Enter a deck name.' };
                 if (state.decks.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
                     return { error: `A deck named "${name}" already exists.` };
                 }
-                commit({ ...state, decks: [...state.decks, { id: newId(), name, nextPosition: 0 }] });
-                return {};
+                const parsed = importText === undefined ? { cards: [], skipped: 0 } : parseImport(importText, [], shuffle);
+                if (parsed.error) return { error: parsed.error };
+                const deck = { id: newId(), name, nextPosition: 0 };
+                commit(withCards({ ...state, decks: [...state.decks, deck] }, deck.id, parsed.cards));
+                return { added: parsed.cards.length, skipped: parsed.skipped };
+            }
+
+            // The state with these { front, back } Cards added to the Deck after
+            // its existing Cards, each with its Forward and Reverse Directions.
+            function withCards(base, deckId, cards) {
+                const deck = base.decks.find((d) => d.id === deckId);
+                const words = cards.map(({ front, back }, i) =>
+                    ({ id: newId(), deckId, text: front, definition: back, position: deck.nextPosition + i, modified: Date.now() }));
+                return {
+                    ...base,
+                    decks: base.decks.map((d) => d.id === deckId ? { ...d, nextPosition: d.nextPosition + words.length } : d),
+                    words: [...base.words, ...words],
+                    cards: [...base.cards, ...words.flatMap((w) => [newCard(w, 0), newCard(w, 1)])],
+                };
+            }
+
+            // Adds the Cards of an Import file's text to a Deck. Returns { error }
+            // and changes nothing, or { added, skipped }.
+            function importCards(deckId, text, shuffle) {
+                const fronts = state.words.filter((w) => w.deckId === deckId).map((w) => w.text);
+                const parsed = parseImport(text, fronts, shuffle);
+                if (parsed.error) return { error: parsed.error };
+                commit(withCards(state, deckId, parsed.cards));
+                return { added: parsed.cards.length, skipped: parsed.skipped };
             }
 
             // The refusal for a Card's Front and Back, or null: either side blank,
@@ -85,21 +113,14 @@
                 return null;
             }
 
-            // Adds a Card to a Deck after its existing Cards, with its Forward and
-            // Reverse Directions. Returns { error } and changes nothing, or {}.
+            // Adds a Card to a Deck after its existing Cards. Returns { error } and
+            // changes nothing, or {}.
             function addCard(deckId, front, back) {
                 front = front.trim();
                 back = back.trim();
                 const error = cardRefusal(deckId, null, front, back);
                 if (error) return { error };
-                const deck = state.decks.find((d) => d.id === deckId);
-                const word = { id: newId(), deckId, text: front, definition: back, position: deck.nextPosition, modified: Date.now() };
-                commit({
-                    ...state,
-                    decks: state.decks.map((d) => d.id === deckId ? { ...d, nextPosition: d.nextPosition + 1 } : d),
-                    words: [...state.words, word],
-                    cards: [...state.cards, newCard(word, 0), newCard(word, 1)],
-                });
+                commit(withCards(state, deckId, [{ front, back }]));
                 return {};
             }
 
@@ -288,6 +309,7 @@
                 subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
                 addDeck,
                 addCard,
+                importCards,
                 renameDeck,
                 deleteDeck,
                 editCard,

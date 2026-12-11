@@ -539,6 +539,16 @@
             margin-bottom: 10px;
         }
 
+        .import-picker {
+            margin-bottom: 10px;
+        }
+
+        .shuffle-option {
+            display: block;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+
         .card-box {
             height: 80px;
             resize: vertical;
