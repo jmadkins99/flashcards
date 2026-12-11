@@ -5,12 +5,15 @@ const { setValue } = require('./forms');
 const NAME = 'input[aria-label="Deck name"]';
 const FRONT = 'textarea[aria-label="Front"]';
 const BACK = 'textarea[aria-label="Back"]';
+const BOTH_WAYS = 'input[aria-label="Study both ways"]';
 
-// Opens Add deck and fills the name; does not press Add.
-async function fillAddDeck(page, name) {
+// Opens Add deck and fills the name, and turns Study both ways on when asked;
+// does not press Add.
+async function fillAddDeck(page, name, bothWays) {
     await tap(page, '.add-deck-btn');
     await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay input'));
     await setValue(page, NAME, name);
+    if (bothWays) await tap(page, BOTH_WAYS);
 }
 
 const pressAdd = (page) => tap(page, '.modal-overlay .modal-btn', { text: 'Add' });
@@ -47,9 +50,10 @@ async function addCards(page, deckName, cards) {
 }
 
 // Makes an empty Deck start to finish, then gives it one Card per line of
-// `fronts`, each with the Back "the meaning of <Front>".
-async function addDeck(page, name, fronts) {
-    await fillAddDeck(page, name);
+// `fronts`, each with the Back "the meaning of <Front>". Studies both ways
+// unless `bothWays` is false.
+async function addDeck(page, name, fronts, { bothWays = true } = {}) {
+    await fillAddDeck(page, name, bothWays);
     await pressAdd(page);
     await sheetClosed(page);
     if (fronts) await addCards(page, name, fronts.split('\n').map((f) => [f, 'the meaning of ' + f]));
@@ -109,4 +113,4 @@ async function menuTap(page, deckName, item) {
     await tap(page, '.deck-menu .deck-btn', { text: item });
 }
 
-module.exports = { waitForDeckCounts, rowTap, openAddCards, typeCard, addEach, addCards, sheetClosed, menuTap, storedWordRecords, deckCounts, appErrors, NAME, FRONT, BACK, fillAddDeck, pressAdd, addDeck, deckRows, formError, storedWords };
+module.exports = { waitForDeckCounts, rowTap, openAddCards, typeCard, addEach, addCards, sheetClosed, menuTap, storedWordRecords, deckCounts, appErrors, NAME, FRONT, BACK, BOTH_WAYS, fillAddDeck, pressAdd, addDeck, deckRows, formError, storedWords };
