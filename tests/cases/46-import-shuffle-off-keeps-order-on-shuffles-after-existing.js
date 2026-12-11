@@ -29,6 +29,8 @@ const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/i
         await importFile(page, file);
         await importOutcome(page);
         eq((await storedPairs(page, 'Ordered')).map((p) => p[0]), ['existing', ...fronts], 'Shuffle off keeps file order after the existing Card');
+        const positions = await page.evaluate(() => JSON.parse(storage.getItem('words')).map((w) => w.position));
+        eq(new Set(positions).size, positions.length, 'every Card has its own place in the queue');
         await tap(page, '.modal-overlay .modal-btn', { text: 'Done' });
         await sheetClosed(page);
 

@@ -80,7 +80,7 @@
         // when `shuffle`) or { error, badLines }. `existingFronts` are the Fronts
         // already in the Deck.
         function parseImport(text, existingFronts, shuffle) {
-            text = text.replace(/^﻿/, '');
+            text = text.replace(/^\uFEFF/, '');
             const sep = text.split('\n').some((l) => l[0] !== '#' && l.includes('\t')) ? '\t' : ',';
             const records = splitRecords(text, sep);
             const badLines = records
