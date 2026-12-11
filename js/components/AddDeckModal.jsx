@@ -1,13 +1,16 @@
-        // Add deck: a name and the Study both ways switch, which start an empty Deck. A refused name keeps
-        // what was typed, with the reason under the box.
+        // Add deck: a name, and optionally an Import file whose Cards the Deck
+        // starts with. A refusal (the name, or a bad Import) keeps what was typed,
+        // with the reason under the box, and makes no Deck.
         function AddDeckModal({ onClose }) {
             const { useState } = React;
             const [name, setName] = useState('');
             const [bothWays, setBothWays] = useState(false);
             const [error, setError] = useState('');
+            const [file, setFile] = useState(null);
+            const [shuffle, setShuffle] = useState(true);
 
             const submit = () => {
-                const result = Store.addDeck(name, bothWays);
+                const result = file ? Store.addDeck(name, bothWays, file.text, shuffle) : Store.addDeck(name, bothWays);
                 if (result.error) { setError(result.error); return; }
                 onClose();
             };
@@ -33,6 +36,8 @@
                             />
                             Study both ways
                         </label>
+                        <ImportPicker shuffle={shuffle} onShuffle={setShuffle} fileName={file && file.name}
+                            onText={(text, name) => setFile({ text, name })} />
                         {error && <div className="form-error">{error}</div>}
                         <button className="modal-btn primary" onClick={submit}>Add</button>
                         <button className="modal-btn" onClick={onClose}>Cancel</button>

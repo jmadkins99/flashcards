@@ -22,7 +22,7 @@ const { NAME, pressAdd, sheetClosed, deckCounts, storedWordRecords, appErrors } 
         await tap(page, '.add-deck-btn');
         await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay input'));
         eq(await page.evaluate(() => Array.from(document.querySelectorAll('.modal-overlay input, .modal-overlay textarea, .modal-overlay select'))
-            .map((e) => e.getAttribute('aria-label'))), ['Deck name', 'Study both ways'], 'the sheet has the name and the switch');
+            .map((e) => e.getAttribute('aria-label'))), ['Deck name', 'Study both ways', 'Import file', 'Shuffle'], 'the sheet has the name, the switch and the Import controls');
         await setValue(page, NAME, 'Empty');
         await pressAdd(page);
         await sheetClosed(page);

@@ -7,6 +7,8 @@
             const [front, setFront] = useState('');
             const [back, setBack] = useState('');
             const [error, setError] = useState('');
+            const [shuffle, setShuffle] = useState(true);
+            const [imported, setImported] = useState('');
             const frontRef = useRef(null);
 
             const submit = () => {
@@ -16,6 +18,16 @@
                 setBack('');
                 setError('');
                 frontRef.current.focus();
+            };
+
+            const importText = (text) => {
+                const result = Store.importCards(deck.id, text, shuffle);
+                setImported('');
+                setError(result.error || '');
+                if (!result.error) {
+                    const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+                    setImported(`Added ${plural(result.added, 'card')}, skipped ${plural(result.skipped, 'duplicate')}.`);
+                }
             };
 
             return (
@@ -37,6 +49,8 @@
                             value={back}
                             onChange={(e) => setBack(e.target.value)}
                         />
+                        <ImportPicker shuffle={shuffle} onShuffle={setShuffle} onText={importText} />
+                        {imported && <div className="modal-text import-result">{imported}</div>}
                         {error && <div className="form-error">{error}</div>}
                         <button className="modal-btn primary" onClick={submit}>Add</button>
                         <button className="modal-btn" onClick={onClose}>Done</button>
