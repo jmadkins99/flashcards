@@ -8,7 +8,7 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setValue } = require('../lib/forms');
-const { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords } = require('../lib/decks');
+const { fillAddDeck, pressAdd, addDeck, deckRows, formError } = require('../lib/decks');
 
 (async () => {
     const server = await start({ root: APP_ROOT });
@@ -20,7 +20,7 @@ const { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
 
-        await fillAddDeck(page, '   ', 'alpha');
+        await fillAddDeck(page, '   ');
         await pressAdd(page);
         await waitFor(page, 'the empty-name message', () => !!document.querySelector('.form-error'));
         eq(await formError(page), 'Enter a deck name.', 'a blank name is refused with a message');
@@ -30,7 +30,7 @@ const { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice
         await addDeck(page, 'Verbs', 'run');
         eq(await deckRows(page), ['Verbs'], 'a named Deck is made');
 
-        await fillAddDeck(page, 'vERBS', 'walk');
+        await fillAddDeck(page, 'vERBS');
         await pressAdd(page);
         await waitFor(page, 'the clash message', () => !!document.querySelector('.form-error'));
         eq(await formError(page), 'A deck named "vERBS" already exists.', 'a clashing name is refused with a message');

@@ -1,32 +1,32 @@
-// Shared steps for the Edit sheet cases: a Deck of studied Words, the pencil,
+// Shared steps for the Edit sheet cases: a Deck of studied Cards, the pencil,
 // and the sheet's fields.
 const { tap, waitFor } = require('./browser');
 const { setValue } = require('./forms');
 const { addDeck } = require('./decks');
 const { openDeck } = require('./study');
-const { dictionary } = require('./dictionary');
 
-// Makes a Deck of Words with Definitions and opens it on the Flashcards tab.
-async function studyDeck(page, name, paste) {
-    dictionary(page);
-    await addDeck(page, name, paste);
-    await waitFor(page, 'every Definition', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));
+const FRONT = '.modal [aria-label="Front"]';
+const BACK = '.modal [aria-label="Back"]';
+
+// Makes a Deck with a Card per line of `fronts` and opens it on the Flashcards tab.
+async function studyDeck(page, name, fronts) {
+    await addDeck(page, name, fronts);
     await openDeck(page, name);
 }
 
 async function openSheet(page) {
     await tap(page, '.edit-pencil');
-    await waitFor(page, 'the edit sheet', () => !!document.querySelector('.modal-overlay [aria-label="Word"]'));
+    await waitFor(page, 'the edit sheet', () => !!document.querySelector('.modal-overlay [aria-label="Front"]'));
 }
 
-const sheetValues = (page) => page.evaluate(() => ({
-    text: document.querySelector('.modal [aria-label="Word"]').value,
-    definition: document.querySelector('.modal [aria-label="Definition"]').value,
-}));
+const sheetValues = (page) => page.evaluate((front, back) => ({
+    front: document.querySelector(front).value,
+    back: document.querySelector(back).value,
+}), FRONT, BACK);
 
-async function fillSheet(page, text, definition) {
-    await setValue(page, '.modal [aria-label="Word"]', text);
-    await setValue(page, '.modal [aria-label="Definition"]', definition);
+async function fillSheet(page, front, back) {
+    await setValue(page, FRONT, front);
+    await setValue(page, BACK, back);
 }
 
 const sheetButton = (page, label) => tap(page, '.modal-overlay .modal-btn', { text: label });

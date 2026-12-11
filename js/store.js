@@ -1,25 +1,46 @@
-        // Owns the Decks and Words, mirrored in localStorage. A Deck is
-        // { id, name, nextPosition, modified (only once renamed) }; a Word is { id, deckId, text, definition,
-        // fetchStatus, position, modified }: a Word waits on its Definition
-        // (definition null, fetchStatus 'pending') until one is fetched, and is
-        // a Failed word (fetchStatus 'failed') when the dictionary doesn't know
-        // it. A Word with a Definition has exactly two Cards, starting as Anki's
-        // new Card as the Scheduler stores it: { id (a digit string, which seeds
-        // fuzz), wordId, ord (0 Word card, 1 Definition card), type, queue, due,
-        // interval, easeFactor, reps, lapses, remainingSteps, modified }, both
-        // with due = the Word's position. Each Deck also keeps the Study day's
-        // history { day, newStudied, reviewStudied } and the Store remembers
-        // which Deck the Flashcards tab has open. Deleting a Deck or a Word leaves a tombstone
+        // Owns the Decks and Cards, mirrored in localStorage. Names in the code
+        // follow the glossary, but the stored records keep their older names so
+        // that synced documents need no migration: the glossary's Card is the
+        // stored Word { id, deckId, text (the Front), definition (the Back),
+        // position, modified }, and the glossary's Direction is the stored Card,
+        // starting as Anki's new Card as the Scheduler stores it: { id (a digit
+        // string, which seeds fuzz), wordId, ord (0 Forward, 1 Reverse), type,
+        // queue, due, interval, easeFactor, reps, lapses, remainingSteps,
+        // modified }, both with due = the Card's position. A Deck is
+        // { id, name, nextPosition, bothWays (Study both ways; absent on Decks
+        // made before it, which count as on), modified (only once renamed) }. Each Deck
+        // also keeps the Study day's history { day, newStudied, reviewStudied }
+        // and the Store remembers which Deck the Flashcards tab has open.
+        // Deleting a Deck or a Card leaves a tombstone
         // { id, kind: 'deck' | 'word', deleted } so that sync can make the
         // deletion stick.
+        // Words saved while the dictionary was in use may still wait on a
+        // Definition (fetchStatus 'pending') or have failed ('failed'): they
+        // are dropped, with tombstones, as soon as they are loaded or synced in.
+        // Words with a Definition carry on as Cards.
+        function dropUnfinishedWords(state) {
+            const unfinished = state.words.filter((w) => w.fetchStatus === 'pending' || w.fetchStatus === 'failed');
+            if (!unfinished.length) return state;
+            const gone = new Set(unfinished.map((w) => w.id));
+            const deleted = Date.now();
+            return {
+                ...state,
+                words: state.words.filter((w) => !gone.has(w.id)),
+                cards: state.cards.filter((c) => !gone.has(c.wordId)),
+                tombstones: [...state.tombstones, ...unfinished.map((w) => ({ id: w.id, kind: 'word', deleted }))],
+            };
+        }
+
         const Store = (() => {
             const listeners = new Set();
             const read = (key) => JSON.parse(storage.getItem(key) || '[]');
-            let state = {
+            const stored = {
                 decks: read('decks'), words: read('words'), cards: read('cards'), tombstones: read('tombstones'),
                 histories: JSON.parse(storage.getItem('histories') || '{}'),
                 openDeckId: JSON.parse(storage.getItem('openDeck') || 'null'),
             };
+            let state = dropUnfinishedWords(stored);
+
             // What Undo writes back for the last Grade: { deckId, cards, history }.
             // Kept in memory only.
             let lastUndo = null;
@@ -41,47 +62,76 @@
                 listeners.forEach((listener) => listener());
             }
 
-            // Makes a Deck from a name and a Paste. Returns { error } and changes
-            // nothing, or { added, skipped }.
-            function addDeck(name, pasteText) {
+            // Whether a Deck studies each Card both ways: a Deck without the
+            // setting counts as on.
+            const studiesBothWays = (deckId) => {
+                const deck = state.decks.find((d) => d.id === deckId);
+                return !deck || deck.bothWays !== false;
+            };
+
+            // Makes a Deck from a name and its Study both ways setting, holding
+            // the Cards of `importText` (an Import file's text) when it has any.
+            // Returns { error } and changes nothing, or { added, skipped }.
+            function addDeck(name, bothWays, importText, shuffle) {
                 name = name.trim();
                 if (!name) return { error: 'Enter a deck name.' };
                 if (state.decks.some((d) => d.name.toLowerCase() === name.toLowerCase())) {
                     return { error: `A deck named "${name}" already exists.` };
                 }
-                const parsed = parsePaste(pasteText);
+                const parsed = importText === undefined ? { cards: [], skipped: 0 } : parseImport(importText, [], shuffle);
                 if (parsed.error) return { error: parsed.error };
-
-                const deck = { id: newId(), name, nextPosition: 0 };
-                const now = Date.now();
-                const words = parsed.words.map((text) => ({
-                    id: newId(), deckId: deck.id, text, definition: null,
-                    fetchStatus: 'pending', position: deck.nextPosition++, modified: now,
-                }));
-                commit({ ...state, decks: [...state.decks, deck], words: [...state.words, ...words] });
-                return { added: words.length, skipped: parsed.skipped };
+                const deck = { id: newId(), name, nextPosition: 0, bothWays: !!bothWays };
+                commit(withCards({ ...state, decks: [...state.decks, deck] }, deck.id, parsed.cards));
+                return { added: parsed.cards.length, skipped: parsed.skipped };
             }
 
-            // Adds a Paste's Words to a Deck, after its existing Words. Returns
-            // { error } and changes nothing, or { added, skipped }.
-            function addWords(deckId, pasteText) {
-                const deck = state.decks.find((d) => d.id === deckId);
-                const existing = state.words.filter((w) => w.deckId === deckId).map((w) => w.text);
-                const parsed = parsePaste(pasteText, existing);
-                if (parsed.error) return { error: parsed.error };
+            // The state with these { front, back } Cards added to the Deck after
+            // its existing Cards, each with its Forward Direction and,
+            // when the Deck studies both ways, its Reverse one.
+            function withCards(base, deckId, cards) {
+                const deck = base.decks.find((d) => d.id === deckId);
+                const words = cards.map(({ front, back }, i) =>
+                    ({ id: newId(), deckId, text: front, definition: back, position: deck.nextPosition + i, modified: Date.now() }));
+                return {
+                    ...base,
+                    decks: base.decks.map((d) => d.id === deckId ? { ...d, nextPosition: d.nextPosition + words.length } : d),
+                    words: [...base.words, ...words],
+                    cards: [...base.cards, ...words.flatMap((w) => deck.bothWays === false ? [newCard(w, 0)] : [newCard(w, 0), newCard(w, 1)])],
+                };
+            }
 
-                let nextPosition = deck.nextPosition;
-                const now = Date.now();
-                const words = parsed.words.map((text) => ({
-                    id: newId(), deckId, text, definition: null,
-                    fetchStatus: 'pending', position: nextPosition++, modified: now,
-                }));
-                commit({
-                    ...state,
-                    decks: state.decks.map((d) => d.id === deckId ? { ...d, nextPosition } : d),
-                    words: [...state.words, ...words],
-                });
-                return { added: words.length, skipped: parsed.skipped };
+            // Adds the Cards of an Import file's text to a Deck. Returns { error }
+            // and changes nothing, or { added, skipped }.
+            function importCards(deckId, text, shuffle) {
+                const fronts = state.words.filter((w) => w.deckId === deckId).map((w) => w.text);
+                const parsed = parseImport(text, fronts, shuffle);
+                if (parsed.error) return { error: parsed.error };
+                commit(withCards(state, deckId, parsed.cards));
+                return { added: parsed.cards.length, skipped: parsed.skipped };
+            }
+
+            // The refusal for a Card's Front and Back, or null: either side blank,
+            // or the Front is another Card's Front in the Deck (ignoring case).
+            function cardRefusal(deckId, exceptId, front, back) {
+                if (!front) return 'Enter a front.';
+                if (!back) return 'Enter a back.';
+                if (state.words.some((w) => w.id !== exceptId && w.deckId === deckId
+                        && w.text.toLowerCase() === front.toLowerCase())) {
+                    return `"${front}" is already in this deck.`;
+                }
+                return null;
+            }
+
+            // Adds a Card to a Deck after its existing Cards, with its Forward Direction
+            // and, when the Deck studies both ways, its Reverse one. Returns { error }
+            // and changes nothing, or {}.
+            function addCard(deckId, front, back) {
+                front = front.trim();
+                back = back.trim();
+                const error = cardRefusal(deckId, null, front, back);
+                if (error) return { error };
+                commit(withCards(state, deckId, [{ front, back }]));
+                return {};
             }
 
             // Renames a Deck. Returns { error } and changes nothing, or {}.
@@ -117,8 +167,8 @@
             }
 
             // A digit string, since Anki's fuzz seed is the Card's integer id. It is
-            // made from the Word's id and the side, so two devices that fetch the
-            // same Definition make the same Cards and sync merges them into one.
+            // made from the Word's id and the side, so two devices that make the
+            // same Directions get the same ids and sync merges them into one.
             function newCardId(wordId, ord) {
                 let a = 0x811c9dc5;
                 let b = 0x2545f491;
@@ -133,112 +183,25 @@
                 ...Scheduler.newCard(newCardId(word.id, ord), word.position), wordId: word.id, ord, modified: Date.now(),
             });
 
-            const isPending = (word) => !!word && word.fetchStatus === 'pending';
-
-            // The Words still waiting on their Definition, in Deck order and then
-            // position order.
-            function pendingWords() {
-                const deckIndex = new Map(state.decks.map((d, i) => [d.id, i]));
-                return state.words.filter(isPending).sort((a, b) =>
-                    deckIndex.get(a.deckId) - deckIndex.get(b.deckId) || a.position - b.position);
-            }
-
-            const isFailed = (word) => !!word && word.fetchStatus === 'failed';
-
-            // Gives a waiting or Failed word its Definition and the Cards it lacks,
-            // at the Word's position. Cards that synced in before the Definition
-            // are kept as they are, with their schedules.
-            function giveDefinition(wordId, definition, allowed) {
-                if (!allowed(state.words.find((w) => w.id === wordId))) return;
-                const now = Date.now();
-                const words = state.words.map((w) => w.id !== wordId ? w :
-                    { ...w, definition, fetchStatus: 'done', modified: now });
-                const word = words.find((w) => w.id === wordId);
-                const missing = [0, 1].filter((ord) => !state.cards.some((c) => c.wordId === wordId && c.ord === ord));
-                commit({ ...state, words, cards: [...state.cards, ...missing.map((ord) => newCard(word, ord))] });
-            }
-
-            const setDefinition = (wordId, definition) => giveDefinition(wordId, definition, isPending);
-
-            // Gives a Failed word a hand-typed Definition. Returns { error } and
-            // changes nothing when the text is blank.
-            function setHandDefinition(wordId, definition) {
-                definition = definition.trim();
-                if (!definition) return { error: 'Enter a definition.' };
-                giveDefinition(wordId, definition, isFailed);
-                return {};
-            }
-
-            // Makes a waiting Word a Failed word, with no Cards.
-            function setFailed(wordId) {
-                if (!isPending(state.words.find((w) => w.id === wordId))) return;
-                const words = state.words.map((w) => w.id !== wordId ? w :
-                    { ...w, fetchStatus: 'failed', modified: Date.now() });
-                commit({ ...state, words });
-            }
-
-            const failedWords = () => state.words.filter(isFailed);
-
-            const setFailedWord = (wordId, change) => commit({
-                ...state,
-                words: state.words.map((w) => w.id !== wordId ? w : { ...w, ...change, modified: Date.now() }),
-            });
-
-            // Puts a Failed word back to waiting, so the fetcher asks again.
-            function retryWord(wordId) {
-                if (isFailed(state.words.find((w) => w.id === wordId))) setFailedWord(wordId, { fetchStatus: 'pending' });
-            }
-
-            // Saves a new spelling for a Failed word and sends it to be fetched
-            // again. Returns { error } and changes nothing when the text is blank
-            // or is another Word in the Deck (ignoring case).
-            function fixSpelling(wordId, text) {
+            // Changes a Card's Front and Back. Both Directions keep their
+            // schedules. Returns { error } and changes nothing when either side is
+            // blank or the Front is another Card's in the Deck (ignoring case), or {}.
+            function editCard(wordId, front, back) {
                 const word = state.words.find((w) => w.id === wordId);
-                if (!isFailed(word)) return {};
-                text = text.trim();
-                if (!text) return { error: 'Enter a word.' };
-                if (state.words.some((w) => w.id !== wordId && w.deckId === word.deckId
-                        && w.text.toLowerCase() === text.toLowerCase())) {
-                    return { error: `"${text}" is already in this deck.` };
-                }
-                setFailedWord(wordId, { text, fetchStatus: 'pending' });
-                return {};
-            }
-
-            function deleteFailedWord(wordId) {
-                if (!isFailed(state.words.find((w) => w.id === wordId))) return;
+                if (!word) return {};
+                front = front.trim();
+                back = back.trim();
+                const error = cardRefusal(word.deckId, wordId, front, back);
+                if (error) return { error };
                 commit({
                     ...state,
-                    words: state.words.filter((w) => w.id !== wordId),
-                    cards: state.cards.filter((c) => c.wordId !== wordId),
-                    tombstones: [...state.tombstones, { id: wordId, kind: 'word', deleted: Date.now() }],
-                });
-            }
-
-            // Changes the text and Definition of a Word that has Cards. Both Cards
-            // keep their schedules and the Definition is not refetched. Returns
-            // { error } and changes nothing when either is blank or the text is
-            // another Word in the Deck (ignoring case), or {}.
-            function editWord(wordId, text, definition) {
-                const word = state.words.find((w) => w.id === wordId);
-                if (!word || word.fetchStatus !== 'done') return {};
-                text = text.trim();
-                definition = definition.trim();
-                if (!text) return { error: 'Enter a word.' };
-                if (!definition) return { error: 'Enter a definition.' };
-                if (state.words.some((w) => w.id !== wordId && w.deckId === word.deckId
-                        && w.text.toLowerCase() === text.toLowerCase())) {
-                    return { error: `"${text}" is already in this deck.` };
-                }
-                commit({
-                    ...state,
-                    words: state.words.map((w) => w.id !== wordId ? w : { ...w, text, definition, modified: Date.now() }),
+                    words: state.words.map((w) => w.id !== wordId ? w : { ...w, text: front, definition: back, modified: Date.now() }),
                 });
                 return {};
             }
 
-            // Removes a Word with both its Cards, leaving a tombstone.
-            function deleteWord(wordId) {
+            // Removes a Card with both its Directions, leaving a tombstone.
+            function deleteCard(wordId) {
                 commit({
                     ...state,
                     words: state.words.filter((w) => w.id !== wordId),
@@ -251,10 +214,9 @@
             const toScheduler = (card) => ({ ...card, mod: Math.floor(card.modified / 1000) });
             const fromScheduler = ({ mod, ...card }, modified) => ({ ...card, modified });
 
-            // The Deck's Cards for study. Only Words with Definitions are studied, so
-            // Cards that synced in for a waiting or Failed word are left out.
+            // The Deck's Directions for study.
             function deckCards(deckId) {
-                const wordIds = new Set(state.words.filter((w) => w.deckId === deckId && w.fetchStatus === 'done').map((w) => w.id));
+                const wordIds = new Set(state.words.filter((w) => w.deckId === deckId).map((w) => w.id));
                 return state.cards.filter((c) => wordIds.has(c.wordId)).map(toScheduler);
             }
 
@@ -347,26 +309,22 @@
 
             // Lets sync (js/sync.js) land what another device changed: `update`
             // takes the state and returns the next one.
-            const applyCloud = (update) => commit(update(state));
+            const applyCloud = (update) => commit(dropUnfinishedWords(update(state)));
+
+            if (state !== stored) commit(state);
 
             return {
                 getState: () => state,
                 applyCloud,
                 subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
                 addDeck,
-                addWords,
+                studiesBothWays,
+                addCard,
+                importCards,
                 renameDeck,
                 deleteDeck,
-                pendingWords,
-                setDefinition,
-                setFailed,
-                failedWords,
-                retryWord,
-                fixSpelling,
-                setHandDefinition,
-                deleteFailedWord,
-                editWord,
-                deleteWord,
+                editCard,
+                deleteCard,
                 deckCounts,
                 studyQueue,
                 grade,

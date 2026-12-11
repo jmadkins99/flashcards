@@ -155,10 +155,10 @@
             // given the content the cloud had when this device last saw it (b or null).
             function merge(kind, l, c, b) {
                 if (kind === 'deck') {
-                    const meta = (x) => ({ name: x.name, modified: x.modified });
-                    const { name, modified } = pick(meta(l), meta(c), b ? meta(b) : undefined);
+                    const meta = (x) => ({ name: x.name, bothWays: x.bothWays, modified: x.modified });
+                    const { name, bothWays, modified } = pick(meta(l), meta(c), b ? meta(b) : undefined);
                     return {
-                        name, modified,
+                        name, bothWays, modified,
                         nextPosition: Math.max(l.nextPosition, c.nextPosition),
                         history: mergeHistory(l.history, c.history, b ? b.history : undefined),
                     };
@@ -200,7 +200,7 @@
                     for (const deck of decks) {
                         out.set('deck:' + deck.id, {
                             kind: 'deck', id: deck.id,
-                            content: { name: deck.name, modified: deck.modified || 0, nextPosition: deck.nextPosition, history: histories[deck.id] || null },
+                            content: { name: deck.name, bothWays: deck.bothWays, modified: deck.modified || 0, nextPosition: deck.nextPosition, history: histories[deck.id] || null },
                         });
                         const wordChunk = new Map();
                         const chunks = new Map();
@@ -243,7 +243,7 @@
                 }
 
                 const contentOf = (kind, data) => {
-                    if (kind === 'deck') return { name: data.name, modified: data.modified || 0, nextPosition: data.nextPosition, history: data.history || null };
+                    if (kind === 'deck') return { name: data.name, bothWays: data.bothWays, modified: data.modified || 0, nextPosition: data.nextPosition, history: data.history || null };
                     if (kind === 'schedule') return { deckId: data.deckId, chunk: data.chunk, cards: JSON.parse(data.cards || '{}') };
                     return { deckId: data.deckId, chunk: data.chunk, words: data.words || [] };
                 };
@@ -348,6 +348,7 @@
                             if (kind === 'deck') {
                                 if (have.has(id)) continue;
                                 const deck = { id, name: data.name, nextPosition: data.nextPosition };
+                                if (data.bothWays !== undefined) deck.bothWays = data.bothWays;
                                 if (data.modified) deck.modified = data.modified;
                                 decks = decks.some((d) => d.id === id) ? decks.map((d) => d.id === id ? deck : d) : [...decks, deck];
                                 const { [id]: dropped, ...rest } = histories;
@@ -365,9 +366,6 @@
                                 const ids = new Set(incoming.map((w) => w.id));
                                 dropChunk(data.deckId, data.chunk, ids);
                                 words = [...words.filter((w) => !ids.has(w.id)), ...incoming];
-                                // A Word that stopped being done (the other device's newer copy) has no Cards.
-                                const notDone = new Set(incoming.filter((w) => w.fetchStatus !== 'done').map((w) => w.id));
-                                cards = cards.filter((c) => !notDone.has(c.wordId));
                             }
                         }
                         return { ...state, decks, words, cards, histories, openDeckId, tombstones };

@@ -9,7 +9,6 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow } = require('../lib/clock');
-const { dictionary } = require('../lib/dictionary');
 const { addDeck, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, storedCards, waitForOtherCard } = require('../lib/study');
 const { touchDrag, touchCancel } = require('../lib/touch');
@@ -23,12 +22,10 @@ const gradedCount = async (page) => (await storedCards(page)).filter((c) => c.re
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        dictionary(page);
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         await addDeck(page, 'Vocab', 'one\ntwo');
-        await waitFor(page, 'every Definition', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));
         await openDeck(page, 'Vocab');
         await flip(page);
         const before = (await shown(page)).id;

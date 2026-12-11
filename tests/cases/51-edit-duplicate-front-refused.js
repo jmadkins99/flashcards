@@ -1,6 +1,6 @@
 // What this test covers
 // ----------------------
-// An edit that makes the Word a duplicate of another Word in the Deck
+// An edit that makes the Front a duplicate of another Card's Front in the Deck
 // (ignoring case) is refused with a message and changes nothing; the sheet
 // keeps what was typed. The same text in another Deck is allowed.
 
@@ -26,24 +26,32 @@ const { studyDeck, openSheet, fillSheet, sheetButton, sheetError, sheetOpen, she
         const before = await texts();
         const vocabBefore = await storedWords(page, 'Vocab');
         await openSheet(page);
-        const mine = (await sheetValues(page)).text;
+        const mine = (await sheetValues(page)).front;
         const other = mine === 'alpha' ? 'BETA' : 'ALPHA';
-        await fillSheet(page, other, (await sheetValues(page)).definition);
+        await fillSheet(page, other, (await sheetValues(page)).back);
         await sheetButton(page, 'Save');
         await waitFor(page, 'the refusal', () => !!document.querySelector('.modal .form-error'));
         eq(/already in this deck/.test(await sheetError(page)), true, 'a message says why');
         eq(await texts(), before, 'nothing changed');
-        eq((await sheetValues(page)).text, other, 'the sheet keeps what was typed');
+        eq((await sheetValues(page)).front, other, 'the sheet keeps what was typed');
         eq(await sheetOpen(page), true, 'the sheet stays open');
 
-        await fillSheet(page, 'shared', (await sheetValues(page)).definition);
+        await fillSheet(page, ' ', 'a back');
+        await sheetButton(page, 'Save');
+        await waitFor(page, 'the empty Front refusal', () => /front/i.test((document.querySelector('.modal .form-error') || {}).textContent || ''));
+        await fillSheet(page, 'alpha-or-beta', '  ');
+        await sheetButton(page, 'Save');
+        await waitFor(page, 'the empty Back refusal', () => /back/i.test((document.querySelector('.modal .form-error') || {}).textContent || ''));
+        eq(await texts(), before, 'an empty side changed nothing');
+
+        await fillSheet(page, 'shared', (await storedWordRecords(page)).words.find((w) => w.text === mine).definition);
         await sheetButton(page, 'Save');
         await waitFor(page, 'the sheet to close', () => !document.querySelector('.modal-overlay'));
         eq(await storedWords(page, 'Vocab'), vocabBefore.map((t) => (t === mine ? 'shared' : t)),
-            'the edited Word in its own Deck now reads the text that is in another Deck');
+            'the edited Card in its own Deck now reads the text that is in another Deck');
 
         eq(appErrors(errors), [], 'no console errors');
-        console.log('PASS: a duplicate Word text in the Deck is refused.');
+        console.log('PASS: a duplicate Front in the Deck, or an empty side, is refused.');
     } finally {
         await browser.close();
         await server.stop();

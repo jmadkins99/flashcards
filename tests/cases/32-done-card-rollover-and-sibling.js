@@ -2,7 +2,7 @@
 // ----------------------
 // With nothing due the stage shows a done card. A learning Card due later
 // today is named on it and appears by itself once it is within the learn-ahead
-// limit. A Word's Sibling is held back after one of its Cards is Graded, and
+// limit. A Card's Sibling is held back after one of its Cards is Graded, and
 // shows up when the app returns to the foreground after the 4 AM rollover.
 
 const { start } = require('../lib/server');
@@ -10,7 +10,6 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow, advanceClock, backgroundFor } = require('../lib/clock');
-const { dictionary } = require('../lib/dictionary');
 const { addDeck, deckCounts, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown, flip, swipeDirection, storedCards } = require('../lib/study');
 
@@ -23,17 +22,15 @@ const HOUR = 3600 * 1000;
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        dictionary(page);
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         await addDeck(page, 'Vocab', 'prolix');
-        await waitFor(page, 'the Definition', () => JSON.parse(storage.getItem('words'))[0].fetchStatus === 'done');
         eq(await deckCounts(page, 'Vocab'), 'New 1 · Learning 0 · Due 0', 'the Sibling waits, so one new Card shows');
 
         await openDeck(page, 'Vocab');
-        const wordCard = await shown(page);
-        eq(wordCard.side, 'Word', 'the Word card comes first');
+        const forward = await shown(page);
+        eq(forward.side, 'Front', 'the Forward Direction comes first');
         await flip(page);
         await swipeDirection(page, 'up');
         await waitFor(page, 'the done card', () => !!document.querySelector('.study-done'));
@@ -47,7 +44,7 @@ const HOUR = 3600 * 1000;
         await backgroundFor(page, 18 * HOUR);
         await waitFor(page, 'the new Study day\'s Sibling', () => !!document.querySelector('.study-card[data-card-id]'));
         const sibling = await shown(page);
-        eq([sibling.side, sibling.text], ['Definition', 'n. the meaning of prolix'], 'the Sibling shows after the 4 AM rollover');
+        eq([sibling.side, sibling.text], ['Back', 'the meaning of prolix'], 'the Sibling shows after the 4 AM rollover');
 
         // A learning Card due in 45 minutes: named on the done card, then shown by itself.
         // (The reload starts the page's clock over at NOW.)
@@ -65,7 +62,7 @@ const HOUR = 3600 * 1000;
         eq(/^Next learning card at \d+:\d\d (AM|PM)$/.test(waiting.next), true, 'the done card says when the learning Card comes back: ' + waiting.next);
         await advanceClock(page, 30 * 60 * 1000);
         await waitFor(page, 'the learning Card to appear by itself', () => !!document.querySelector('.study-card[data-card-id]'));
-        eq((await shown(page)).side, 'Definition', 'the learning Card appears when due');
+        eq((await shown(page)).side, 'Back', 'the learning Card appears when due');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: done card, learning Card by itself and Sibling after the rollover.');

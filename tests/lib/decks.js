@@ -1,25 +1,62 @@
-// Shared steps for the Add deck cases.
+// Shared steps for the Add deck and Add cards cases.
 const { tap, waitFor } = require('./browser');
 const { setValue } = require('./forms');
 
 const NAME = 'input[aria-label="Deck name"]';
-const PASTE = 'textarea[aria-label="Words"]';
+const FRONT = 'textarea[aria-label="Front"]';
+const BACK = 'textarea[aria-label="Back"]';
+const BOTH_WAYS = 'input[aria-label="Study both ways"]';
 
-// Opens Add deck and fills the name and the Paste; does not press Add.
-async function fillAddDeck(page, name, paste) {
+// Opens Add deck and fills the name, and turns Study both ways on when asked;
+// does not press Add.
+async function fillAddDeck(page, name, bothWays) {
     await tap(page, '.add-deck-btn');
-    await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay textarea'));
+    await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay input'));
     await setValue(page, NAME, name);
-    await setValue(page, PASTE, paste);
+    if (bothWays) await tap(page, BOTH_WAYS);
 }
 
 const pressAdd = (page) => tap(page, '.modal-overlay .modal-btn', { text: 'Add' });
+const sheetClosed = (page) => waitFor(page, 'the sheet to close', () => !document.querySelector('.modal-overlay'));
 
-// Makes a Deck start to finish and waits for the sheet to close.
-async function addDeck(page, name, paste) {
-    await fillAddDeck(page, name, paste);
+// Opens the named Deck's Add cards sheet.
+async function openAddCards(page, deckName) {
+    await rowTap(page, deckName, 'Add cards');
+    await waitFor(page, 'the Add cards sheet', () => !!document.querySelector('.modal-overlay textarea'));
+}
+
+// Types a Front and a Back into the open Add cards sheet and presses Add.
+async function typeCard(page, front, back) {
+    await setValue(page, FRONT, front);
+    await setValue(page, BACK, back);
     await pressAdd(page);
-    await waitFor(page, 'the Add deck sheet to close', () => !document.querySelector('.modal-overlay'));
+}
+
+// With the Add cards sheet open, adds each [front, back] and waits for the
+// boxes to clear after each. Leaves the sheet open.
+async function addEach(page, cards) {
+    for (const [front, back] of cards) {
+        await typeCard(page, front, back);
+        await waitFor(page, 'the Front box to clear', (sel) => document.querySelector(sel).value === '', FRONT);
+    }
+}
+
+// Adds cards to a Deck through its sheet and closes it with Done.
+async function addCards(page, deckName, cards) {
+    await openAddCards(page, deckName);
+    await addEach(page, cards);
+    await tap(page, '.modal-overlay .modal-btn', { text: 'Done' });
+    await sheetClosed(page);
+}
+
+// Makes an empty Deck start to finish, then gives it one Card per line of
+// `fronts`, each with the Back "the meaning of <Front>". Studies both ways
+// unless `bothWays` is false.
+async function addDeck(page, name, fronts, { bothWays = true } = {}) {
+    await fillAddDeck(page, name, bothWays);
+    await pressAdd(page);
+    await sheetClosed(page);
+    if (fronts) await addCards(page, name, fronts.split('\n').map((f) => [f, 'the meaning of ' + f]));
 }
 
 const deckRows = (page) => page.evaluate(() =>
@@ -28,19 +65,16 @@ const formError = (page) => page.evaluate(() => {
     const e = document.querySelector('.form-error');
     return e ? e.textContent.trim() : null;
 });
-const notice = (page) => page.evaluate(() => {
-    const e = document.querySelector('.deck-notice');
-    return e ? e.textContent.trim() : null;
-});
-// The stored Words of the named Deck in position order, as Josh could see them
-// by studying: just their texts.
-const storedWords = (page, deckName) => page.evaluate((deckName) => {
+// The stored [Front, Back] pairs of the named Deck in position order.
+const storedPairs = (page, deckName) => page.evaluate((deckName) => {
     const deck = JSON.parse(storage.getItem('decks')).find((d) => d.name === deckName);
     return JSON.parse(storage.getItem('words')).filter((w) => w.deckId === deck.id)
-        .sort((a, b) => a.position - b.position).map((w) => w.text);
+        .sort((a, b) => a.position - b.position).map((w) => [w.text, w.definition]);
 }, deckName);
+// The stored Fronts of the named Deck in position order.
+const storedWords = async (page, deckName) => (await storedPairs(page, deckName)).map(([front]) => front);
 
-// Everything stored about Words and Cards, parsed.
+// Everything stored about Cards and their Directions, parsed.
 const storedWordRecords = (page) => page.evaluate(() => ({
     words: JSON.parse(storage.getItem('words') || '[]'),
     cards: JSON.parse(storage.getItem('cards') || '[]'),
@@ -75,17 +109,10 @@ async function rowTap(page, deckName, label) {
     throw new Error(`no "${label}" button in the row of ${deckName}`);
 }
 
-// Opens Add words on a Deck and fills the Paste; does not press Add.
-async function fillAddWords(page, deckName, paste) {
-    await rowTap(page, deckName, 'Add words');
-    await waitFor(page, 'the Add words sheet', () => !!document.querySelector('.modal-overlay textarea'));
-    await setValue(page, PASTE, paste);
-}
-
 // Opens a Deck's "⋯" menu and taps the item.
 async function menuTap(page, deckName, item) {
     await rowTap(page, deckName, 'More for ' + deckName);
     await tap(page, '.deck-menu .deck-btn', { text: item });
 }
 
-module.exports = { waitForDeckCounts, rowTap, fillAddWords, menuTap, storedWordRecords, deckCounts, appErrors, NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords };
+module.exports = { waitForDeckCounts, rowTap, openAddCards, typeCard, addEach, addCards, sheetClosed, menuTap, storedWordRecords, deckCounts, appErrors, NAME, FRONT, BACK, BOTH_WAYS, fillAddDeck, pressAdd, addDeck, deckRows, formError, storedWords, storedPairs };

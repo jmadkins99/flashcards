@@ -1,9 +1,9 @@
 // What this test covers
 // ----------------------
-// The edit sheet is pinned to the Word it was opened on. When the study queue
+// The edit sheet is pinned to the Card it was opened on. When the study queue
 // changes under it (here a Grade landing from outside, as a sync update or the
-// learning tick would change it), the sheet keeps its Word and the draft, and
-// Save edits that Word, not the Card now on top.
+// learning tick would change it), the sheet keeps its Card and the draft, and
+// Save edits that Card, not the Card now on top.
 
 const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
@@ -28,7 +28,7 @@ const { studyDeck, openSheet, sheetValues, fillSheet, sheetButton } = require('.
         const wordId = cards.find((c) => c.id === first.id).wordId;
         const original = words.find((w) => w.id === wordId);
         await openSheet(page);
-        await fillSheet(page, 'alpha-draft', 'a draft Definition');
+        await fillSheet(page, 'alpha-draft', 'a draft Back');
 
         await page.evaluate((cardId) => {
             const deck = Store.getState().decks[0];
@@ -36,16 +36,16 @@ const { studyDeck, openSheet, sheetValues, fillSheet, sheetButton } = require('.
         }, first.id);
         await waitFor(page, 'the queue to move on', (id) => document.querySelector('.study-card:not(.leaving)').dataset.cardId !== id, first.id);
 
-        eq(await sheetValues(page), { text: 'alpha-draft', definition: 'a draft Definition' }, 'the draft survives the queue change');
+        eq(await sheetValues(page), { front: 'alpha-draft', back: 'a draft Back' }, 'the draft survives the queue change');
         await sheetButton(page, 'Save');
         await waitFor(page, 'the sheet to close', () => !document.querySelector('.modal-overlay'));
         const after = (await storedWordRecords(page)).words;
-        eq(after.find((w) => w.id === wordId).text, 'alpha-draft', 'Save edited the pinned Word');
-        eq(after.filter((w) => w.id !== wordId).map((w) => w.text), words.filter((w) => w.id !== wordId).map((w) => w.text), 'the other Word is untouched');
+        eq(after.find((w) => w.id === wordId).text, 'alpha-draft', 'Save edited the pinned Card');
+        eq(after.filter((w) => w.id !== wordId).map((w) => w.text), words.filter((w) => w.id !== wordId).map((w) => w.text), 'the other Card is untouched');
         eq(original.text === 'alpha-draft', false, 'the edit really changed it');
 
         eq(appErrors(errors), [], 'no console errors');
-        console.log('PASS: the edit sheet keeps its Word when the queue changes.');
+        console.log('PASS: the edit sheet keeps its Card when the queue changes.');
     } finally {
         await browser.close();
         await server.stop();
