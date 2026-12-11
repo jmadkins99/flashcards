@@ -1,59 +1,55 @@
 # Flashcards
 
-Josh's minimal spaced-repetition app for vocabulary: Anki's default scheduling, with gym-tracker's swipe cards as the interface.
+Josh's minimal spaced-repetition app: Anki's default scheduling, with gym-tracker's swipe cards as the interface.
 
 ## Language
 
 ### Content
 
 **Deck**:
-A named collection of Words, each Deck scheduled on its own, with its own daily limits.
+A named collection of Cards, each Deck scheduled on its own, with its own daily limits. Whether it is studied both ways is chosen when it is created and fixed after.
 _Avoid_: List, set, collection
 
-**Word**:
-One line of a Paste: the thing being learnt, together with its Definition once one is found. A Word gives rise to two Cards.
-_Avoid_: Note, entry, term
+**Card**:
+One thing being learnt, added and edited as a whole: a Front and a Back, both required. Within a Deck no two Cards share a Front (ignoring case).
+_Avoid_: Note, Word, entry, term
 
-**Definition**:
-The meaning shown for a Word, fetched automatically from a dictionary when the Word is added.
-_Avoid_: Answer, meaning, gloss
+**Front**:
+The side of a Card that is shown first when the Card is studied Forward.
+_Avoid_: Word, question, prompt
 
-**Failed word**:
-A Word whose Definition could not be fetched. It has no Cards, so it is never studied until it gets a Definition.
-_Avoid_: Error, broken word
+**Back**:
+The other side of a Card, shown first when the Card is studied in Reverse.
+_Avoid_: Definition, answer, meaning
 
-**Paste**:
-The newline-separated text typed or pasted when adding a Deck or adding Words to one. Its Words enter the Deck in shuffled order, never in the order pasted. A Paste holds at most 450 Words.
-_Avoid_: Import, list
+**Study both ways**:
+A Deck's setting: off, each Card is studied only Forward; on, each Card is studied both Forward and in Reverse.
+_Avoid_: Reversed, reverse cards
+
+**Import**:
+Adding many Cards to a Deck at once from a file of Front/Back lines. Every line must have both sides, or nothing is imported.
+_Avoid_: Paste, bulk add, upload
 
 ### Study
 
-**Card**:
-One studyable side-pair of a Word, with its own schedule. Every Word with a Definition has exactly two: one that shows the Word and one that shows the Definition.
-_Avoid_: Flashcard (fine for the app's name and tab, not for the thing)
-
-**Word card**:
-The Card that shows the Word; its Flip shows the Definition.
-_Avoid_: Forward card, front card
-
-**Definition card**:
-The Card that shows the Definition; its Flip shows the Word.
-_Avoid_: Reverse card, back card
+**Direction**:
+One way a Card is studied, with its own schedule: Forward (shows the Front; its Flip shows the Back) or Reverse (shows the Back; its Flip shows the Front). On screen it is simply a card.
+_Avoid_: Note, flashcard, Word card, Definition card
 
 **Siblings**:
-The two Cards of one Word. Once one has been studied on a Study day, the other waits until the next.
+The two Directions of one Card. Once one has been studied on a Study day, the other waits until the next.
 
 **Study day**:
 The day as the schedule counts it, which rolls over at 4 AM local time, not midnight.
 _Avoid_: Day, calendar day
 
 **Flip**:
-Swiping up on a Card to see its other side, which also brings up the four Grade hints.
+Swiping up on a Direction to see the Card's other side, which also brings up the four Grade hints.
 _Avoid_: Reveal, show answer
 
 **Grade**:
-How Josh rates his recall of a Card after a Flip, one of Anki's four: Again, Hard, Good, Easy.
+How Josh rates his recall of a Direction after a Flip, one of Anki's four: Again, Hard, Good, Easy.
 _Avoid_: Rating, answer, ease (ease is a scheduling number, not the button)
 
 **Undo**:
-Taking back the last Grade, which puts the Card and its schedule back exactly as they were before it.
+Taking back the last Grade, which puts the Direction and its schedule back exactly as they were before it.
