@@ -9,7 +9,6 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow } = require('../lib/clock');
-const { dictionary } = require('../lib/dictionary');
 const { addDeck, deckCounts, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown, flip, swipeDirection, storedCards } = require('../lib/study');
 
@@ -22,12 +21,10 @@ const histories = (page) => page.evaluate(() => storage.getItem('histories'));
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        dictionary(page);
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         await addDeck(page, 'Vocab', 'prolix');
-        await waitFor(page, 'the Definition', () => JSON.parse(storage.getItem('words'))[0].fetchStatus === 'done');
         await openDeck(page, 'Vocab');
 
         const cardsBefore = await storedCards(page);
@@ -42,7 +39,7 @@ const histories = (page) => page.evaluate(() => storage.getItem('histories'));
         await tap(page, '.undo-pill');
         await waitFor(page, 'the Card to return', () => !!document.querySelector('.study-card[data-card-id]'));
         const back = await shown(page);
-        eq([back.id, back.side, back.hints.length, back.swipeUp], [first.id, 'Word', 0, true], 'the Card returns unflipped');
+        eq([back.id, back.side, back.hints.length, back.swipeUp], [first.id, 'Front', 0, true], 'the Card returns unflipped');
         eq(await storedCards(page), cardsBefore, 'the Cards, buried Sibling included, are exactly as before');
         eq(await histories(page), historiesBefore, 'the history is as before');
         await goToTab(page, 'Decks');

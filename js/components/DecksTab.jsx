@@ -3,7 +3,6 @@
             const { useState, useEffect } = React;
             const [state, setState] = useState(Store.getState());
             const [adding, setAdding] = useState(false);
-            const [notice, setNotice] = useState('');
             // The Deck whose "⋯" menu is open, and the Deck and action of the open sheet.
             const [menuDeckId, setMenuDeckId] = useState(null);
             const [action, setAction] = useState(null);
@@ -16,17 +15,10 @@
             return (
                 <div className="decks-tab">
                     {adding && (
-                        <AddDeckModal
-                            onClose={() => setAdding(false)}
-                            onAdded={(message) => { setAdding(false); setNotice(message); }}
-                        />
+                        <AddDeckModal onClose={() => setAdding(false)} />
                     )}
                     {action && action.type === 'add' && (
-                        <AddWordsModal
-                            deck={action.deck}
-                            onClose={() => setAction(null)}
-                            onAdded={(message) => { setAction(null); setNotice(message); }}
-                        />
+                        <AddCardsModal deck={action.deck} onClose={() => setAction(null)} />
                     )}
                     {action && action.type === 'rename' && (
                         <RenameDeckModal deck={action.deck} onClose={() => setAction(null)} />
@@ -36,9 +28,8 @@
                     )}
                     <button
                         className="modal-btn primary add-deck-btn"
-                        onClick={() => { setNotice(''); setAdding(true); }}
+                        onClick={() => setAdding(true)}
                     >Add deck</button>
-                    {notice && <div className="deck-notice">{notice}</div>}
                     {decks.map((deck) => {
                         const counts = Store.deckCounts(deck.id);
                         return (
@@ -55,8 +46,8 @@
                                 </div>
                                 <button
                                     className="deck-btn"
-                                    onClick={() => { setNotice(''); setMenuDeckId(null); setAction({ type: 'add', deck }); }}
-                                >Add words</button>
+                                    onClick={() => { setMenuDeckId(null); setAction({ type: 'add', deck }); }}
+                                >Add cards</button>
                                 <button
                                     className="deck-btn deck-menu-btn"
                                     aria-label={`More for ${deck.name}`}

@@ -27,11 +27,11 @@
 
         const MIN_TEXT_PX = 14;
 
-        // One face of a Card: the Word card shows the Word, the Definition card the
-        // Definition, and a Flip shows the other.
+        // One face of a Direction: Forward shows the Front, Reverse the Back, and a
+        // Flip shows the other.
         function CardFace({ card, flipped }) {
             const { useState, useLayoutEffect, useRef } = React;
-            const wordSide = (card.ord === 0) !== flipped;
+            const frontSide = (card.ord === 0) !== flipped;
             // The text shrinks from its normal size down to MIN_TEXT_PX until it fits, and is a
             // scroll container only if it still overflows then, so a swipe over text that fits
             // still reaches the stage (a scroll container keeps its own pans).
@@ -54,8 +54,8 @@
             }, [card.front, card.back, flipped]);
             return (
                 <>
-                    <div className="study-side-label">{wordSide ? 'Word' : 'Definition'}</div>
-                    <div ref={textRef} className={'study-text ' + (wordSide ? 'study-word' : 'study-definition') + (scrolls ? ' scrolls' : '')}>
+                    <div className="study-side-label">{frontSide ? 'Front' : 'Back'}</div>
+                    <div ref={textRef} className={'study-text ' + (frontSide ? 'study-front' : 'study-back') + (scrolls ? ' scrolls' : '')}>
                         {flipped ? card.back : card.front}
                     </div>
                 </>
@@ -77,8 +77,8 @@
             const [leaving, setLeaving] = useState([]);
             const [, tick] = useState(0);
             const [, setStore] = useState(0);
-            // The Word the edit sheet was opened on, so a queue change leaves it be.
-            const [editingWordId, setEditingWordId] = useState(null);
+            // The Card the edit sheet was opened on, so a queue change leaves it be.
+            const [editingCardId, setEditingCardId] = useState(null);
 
             // Undo puts the Card back as it was Graded, so it shows unflipped.
             const hadUndo = useRef(false);
@@ -124,14 +124,14 @@
                 onGrade: grade,
             });
 
-            const editedWord = editingWordId ? Store.getState().words.find((w) => w.id === editingWordId) : null;
+            const editedCard = editingCardId ? Store.getState().words.find((w) => w.id === editingCardId) : null;
 
             return (
                 <div className="study">
                     {card && (
-                        <button className="edit-pencil" aria-label="Edit word" onClick={() => setEditingWordId(card.wordId)}>✎</button>
+                        <button className="edit-pencil" aria-label="Edit card" onClick={() => setEditingCardId(card.wordId)}>✎</button>
                     )}
-                    {editedWord && <EditWordModal key={editedWord.id} word={editedWord} onClose={() => setEditingWordId(null)} />}
+                    {editedCard && <EditCardModal key={editedCard.id} word={editedCard} onClose={() => setEditingCardId(null)} />}
                     <div className="study-stage" {...stageProps}>
                         {leaving.map((exit) => (
                             <div

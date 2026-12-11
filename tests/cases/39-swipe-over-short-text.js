@@ -1,6 +1,6 @@
 // What this test covers
 // ----------------------
-// A touch swipe that starts on the text of a short Word or Definition still
+// A touch swipe that starts on the text of a short Front or Back still
 // flips and Grades, in all four directions and with the Grade each direction
 // gives: the text only scrolls when its content overflows, so it does not take
 // pans away from the stage. Text that fits keeps its normal size.
@@ -10,13 +10,12 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow } = require('../lib/clock');
-const { dictionary, found } = require('../lib/dictionary');
-const { addDeck, waitForDeckCounts, appErrors } = require('../lib/decks');
+const { addDeck, addCards, waitForDeckCounts, appErrors } = require('../lib/decks');
 const { openDeck, shown, storedCards, waitForOtherCard } = require('../lib/study');
 const { touchDrag } = require('../lib/touch');
 
 // Too long for the Card at 18px, short enough to fit once the text has shrunk.
-const MEDIUM = Array.from({ length: 12 }, (_, i) => 'sentence number ' + (i + 1) + ' of a Definition.').join(' ');
+const MEDIUM = Array.from({ length: 12 }, (_, i) => 'sentence number ' + (i + 1) + ' of a rather long Back.').join(' ');
 
 const TEXT = '.study-card:not(.leaving) .study-text';
 const NOW = '2026-12-07T10:00:00-07:00';
@@ -27,7 +26,6 @@ const NOW = '2026-12-07T10:00:00-07:00';
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        const dict = dictionary(page);
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
@@ -40,10 +38,10 @@ const NOW = '2026-12-07T10:00:00-07:00';
         const graded = {};
         for (const [direction, dx, dy] of [['up', 0, -180], ['right', 180, 0], ['left', -180, 0], ['down', 0, 180]]) {
             const card = await shown(page);
-            eq(await textSize(), card.side === 'Word' ? '34px' : '18px', 'text that fits keeps its normal size');
+            eq(await textSize(), card.side === 'Front' ? '34px' : '18px', 'text that fits keeps its normal size');
             await touchDrag(page, TEXT, 0, -180, 'end');
             await waitFor(page, 'the swipe over the text to flip', () => document.querySelectorAll('.grade-hint').length === 4);
-            eq(await textSize(), card.side === 'Word' ? '18px' : '34px', 'the other side keeps its normal size too');
+            eq(await textSize(), card.side === 'Front' ? '18px' : '34px', 'the other side keeps its normal size too');
             await touchDrag(page, TEXT, dx, dy, 'end');
             await waitForOtherCard(page, card.id);
             graded[direction] = card.id;
@@ -68,21 +66,21 @@ const NOW = '2026-12-07T10:00:00-07:00';
         const again = cards.get(graded.down);
         eq([again.type, again.remainingSteps, minutesOut(again, 1)], [1, 2, 'ok'], 'down over the text Graded Again');
 
-        // A longer Definition shrinks to fit, so it is no scroll container and still Grades.
-        dict.respond = (word) => found(word, [{ partOfSpeech: 'noun', definitions: [{ definition: MEDIUM }] }]);
+        // A longer Back shrinks to fit, so it is no scroll container and still Grades.
         await tap(page, '.bottom-nav-btn', { text: /Decks/ });
-        await addDeck(page, 'Long', 'alpha');
+        await addDeck(page, 'Long');
+        await addCards(page, 'Long', [['alpha', MEDIUM]]);
         await waitForDeckCounts(page, 'Long', 'New 1 · Learning 0 · Due 0');
         await openDeck(page, 'Long');
-        if (!(await page.evaluate(() => !!document.querySelector('.study-definition')))) {
+        if (!(await page.evaluate(() => !!document.querySelector('.study-back')))) {
             await touchDrag(page, TEXT, 0, -180, 'end');
-            await waitFor(page, 'the Definition', () => !!document.querySelector('.study-definition'));
+            await waitFor(page, 'the Back', () => !!document.querySelector('.study-back'));
         }
         const fit = await page.evaluate(() => {
-            const el = document.querySelector('.study-definition');
+            const el = document.querySelector('.study-back');
             return { size: parseFloat(getComputedStyle(el).fontSize), overflowY: getComputedStyle(el).overflowY, fits: el.scrollHeight <= el.clientHeight };
         });
-        eq([fit.size < 18, fit.size >= 14, fit.overflowY, fit.fits], [true, true, 'hidden', true], 'the long Definition shrank to fit and does not scroll');
+        eq([fit.size < 18, fit.size >= 14, fit.overflowY, fit.fits], [true, true, 'hidden', true], 'the long Back shrank to fit and does not scroll');
         const longCard = await shown(page);
         if (longCard.hints.length === 0) {
             await touchDrag(page, TEXT, 0, -180, 'end');

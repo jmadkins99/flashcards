@@ -15,7 +15,7 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq, ok } = require('../lib/assert');
-const { openSettings } = require('../lib/failed');
+const { openSettings } = require('../lib/settings');
 const { deckCounts } = require('../lib/decks');
 const { openDeck, flip, swipeDirection, waitForOtherCard, shown } = require('../lib/study');
 

@@ -286,12 +286,12 @@
             overscroll-behavior: contain;
         }
 
-        /* A long Definition scrolls inside the Card instead of being clipped; only then
+        /* A long Back scrolls inside the Card instead of being clipped; only then
            is the text a scroll container, so swipes over short text reach the stage. */
         .study-text.scrolls { overflow-y: auto; }
 
-        .study-word { font-size: 34px; font-weight: 600; }
-        .study-definition { font-size: 18px; line-height: 1.45; }
+        .study-front { font-size: 34px; font-weight: 600; }
+        .study-back { font-size: 18px; line-height: 1.45; }
         .study-done { animation: none; }
         .study-done .study-text { font-size: 22px; font-weight: 600; }
         .study-next { margin-top: 12px; color: #8888a8; font-size: 14px; }
@@ -466,11 +466,6 @@
             border-color: var(--accent);
         }
 
-        .paste-box {
-            height: 180px;
-            resize: vertical;
-        }
-
         .form-error {
             color: #c96a6a;
             font-size: 14px;
@@ -479,12 +474,6 @@
 
         .add-deck-btn {
             margin-bottom: 16px;
-        }
-
-        .deck-notice {
-            color: #8a8aa0;
-            font-size: 14px;
-            margin-bottom: 12px;
         }
 
         .deck-row {
@@ -543,26 +532,6 @@
             color: #8888a8;
         }
 
-        /* The gear's Failed-word count: a small accent dot on its corner. */
-        .settings-btn {
-            position: relative;
-        }
-
-        .settings-dot {
-            position: absolute;
-            top: 6px;
-            right: 6px;
-            min-width: 20px;
-            height: 20px;
-            padding: 0 5px;
-            border-radius: 10px;
-            background: var(--accent-hi);
-            color: #fff;
-            font-size: 12px;
-            line-height: 20px;
-            text-align: center;
-        }
-
         .settings-heading {
             font-size: 14px;
             font-weight: 600;
@@ -570,32 +539,8 @@
             margin-bottom: 10px;
         }
 
-        .failed-word {
-            padding: 12px;
-            margin-bottom: 12px;
-            background: #12121f;
-            border: 1px solid #2a2a3a;
-            border-radius: 10px;
-        }
-
-        .failed-word-name {
-            font-weight: 600;
-            color: #b8b8d0;
-        }
-
-        .failed-word-deck {
-            font-size: 12px;
-            color: #8888a8;
-            margin-bottom: 10px;
-        }
-
-        .definition-box {
+        .card-box {
             height: 80px;
             resize: vertical;
         }
 
-        .settings-credit {
-            font-size: 12px;
-            color: #8888a8;
-            margin-bottom: 16px;
-        }

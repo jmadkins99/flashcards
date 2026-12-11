@@ -8,7 +8,7 @@ const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { openSettings } = require('../lib/failed');
+const { openSettings } = require('../lib/settings');
 
 (async () => {
     const server = await start({ root: APP_ROOT });
