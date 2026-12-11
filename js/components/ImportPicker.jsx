@@ -1,14 +1,18 @@
         // The Import controls shared by the New Deck and Add cards sheets: a
         // Choose file button for a .csv, .tsv or .txt file, read as UTF-8 text and
-        // handed to onText, and the Shuffle checkbox.
-        function ImportPicker({ shuffle, onShuffle, onText, fileName }) {
+        // handed to onText (onReading tells when the read starts and ends), and the Shuffle checkbox.
+        function ImportPicker({ shuffle, onShuffle, onText, onReading, fileName }) {
             const { useRef } = React;
             const input = useRef(null);
 
             const chosen = async (e) => {
                 const file = e.target.files[0];
                 e.target.value = '';
-                if (file) onText(await file.text(), file.name);
+                if (!file) return;
+                if (onReading) onReading(true);
+                const text = await file.text();
+                if (onReading) onReading(false);
+                onText(text, file.name);
             };
 
             return (
