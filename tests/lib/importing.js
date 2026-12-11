@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { tap, waitFor } = require('./browser');
+const { storedPairs } = require('./decks');
 
 // Writes `content` (a string, or a Buffer for exact bytes) to a file called
 // `name` and picks it with the open sheet's Choose file button. Returns once the
@@ -43,15 +44,8 @@ const importResult = (page) => page.evaluate(() => {
 
 // Waits until the sheet shows a result or a refusal, and returns it.
 async function importOutcome(page) {
-    await page.waitForFunction(() => document.querySelector('.import-result, .form-error'), { timeout: 20000 });
+    await waitFor(page, 'a result or a refusal', () => document.querySelector('.import-result, .form-error'));
     return importResult(page);
 }
-
-// The stored [Front, Back] pairs of the named Deck in position order.
-const storedPairs = (page, deckName) => page.evaluate((deckName) => {
-    const deck = JSON.parse(storage.getItem('decks')).find((d) => d.name === deckName);
-    return JSON.parse(storage.getItem('words')).filter((w) => w.deckId === deck.id)
-        .sort((a, b) => a.position - b.position).map((w) => [w.text, w.definition]);
-}, deckName);
 
 module.exports = { importFile, setShuffle, importResult, importOutcome, storedPairs };

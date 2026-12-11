@@ -25,11 +25,10 @@ const { openSettings } = require('../lib/settings');
         await page.reload({ waitUntil: 'networkidle0' });
         await waitForApp(page);
         await waitFor(page, 'the Deck rows', () => document.querySelectorAll('.deck-row').length === 2);
-        await new Promise((r) => setTimeout(r, 500));
-        eq(page.dictionaryRequests || [], [], 'nothing asked the dictionary');
         eq(await page.evaluate(() => !!document.querySelector('.settings-dot, .settings-btn [aria-label*="failed"]')), false, 'the gear has no dot');
 
         await openSettings(page);
+        eq(page.dictionaryRequests || [], [], 'nothing asked the dictionary');
         const text = await page.evaluate(() => document.querySelector('.modal').innerText);
         eq([/failed/i.test(text), /wiktionary/i.test(text), /definitions:/i.test(text)], [false, false, false], 'Settings has no Failed words section or credit');
 

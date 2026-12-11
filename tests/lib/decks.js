@@ -65,12 +65,14 @@ const formError = (page) => page.evaluate(() => {
     const e = document.querySelector('.form-error');
     return e ? e.textContent.trim() : null;
 });
-// The stored Fronts of the named Deck in position order.
-const storedWords = (page, deckName) => page.evaluate((deckName) => {
+// The stored [Front, Back] pairs of the named Deck in position order.
+const storedPairs = (page, deckName) => page.evaluate((deckName) => {
     const deck = JSON.parse(storage.getItem('decks')).find((d) => d.name === deckName);
     return JSON.parse(storage.getItem('words')).filter((w) => w.deckId === deck.id)
-        .sort((a, b) => a.position - b.position).map((w) => w.text);
+        .sort((a, b) => a.position - b.position).map((w) => [w.text, w.definition]);
 }, deckName);
+// The stored Fronts of the named Deck in position order.
+const storedWords = async (page, deckName) => (await storedPairs(page, deckName)).map(([front]) => front);
 
 // Everything stored about Cards and their Directions, parsed.
 const storedWordRecords = (page) => page.evaluate(() => ({
@@ -113,4 +115,4 @@ async function menuTap(page, deckName, item) {
     await tap(page, '.deck-menu .deck-btn', { text: item });
 }
 
-module.exports = { waitForDeckCounts, rowTap, openAddCards, typeCard, addEach, addCards, sheetClosed, menuTap, storedWordRecords, deckCounts, appErrors, NAME, FRONT, BACK, BOTH_WAYS, fillAddDeck, pressAdd, addDeck, deckRows, formError, storedWords };
+module.exports = { waitForDeckCounts, rowTap, openAddCards, typeCard, addEach, addCards, sheetClosed, menuTap, storedWordRecords, deckCounts, appErrors, NAME, FRONT, BACK, BOTH_WAYS, fillAddDeck, pressAdd, addDeck, deckRows, formError, storedWords, storedPairs };

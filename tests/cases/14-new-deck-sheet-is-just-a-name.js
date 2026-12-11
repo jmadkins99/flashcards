@@ -21,8 +21,10 @@ const { NAME, pressAdd, sheetClosed, deckCounts, storedWordRecords, appErrors } 
 
         await tap(page, '.add-deck-btn');
         await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay input'));
-        eq(await page.evaluate(() => Array.from(document.querySelectorAll('.modal-overlay input, .modal-overlay textarea, .modal-overlay select'))
-            .map((e) => e.getAttribute('aria-label'))), ['Deck name', 'Study both ways', 'Import file', 'Shuffle'], 'the sheet has the name, the switch and the Import controls');
+        eq(await page.evaluate(() => Array.from(document.querySelectorAll('.modal-overlay input:not([hidden]), .modal-overlay textarea, .modal-overlay select'))
+            .map((e) => e.getAttribute('aria-label'))), ['Deck name', 'Study both ways', 'Shuffle'], 'the sheet has the name, the switch and the Shuffle box');
+        eq(await page.evaluate(() => Array.from(document.querySelectorAll('.modal-overlay .modal-btn')).map((b) => b.textContent.trim())),
+            ['Choose file', 'Add', 'Cancel'], 'and a visible Choose file button');
         await setValue(page, NAME, 'Empty');
         await pressAdd(page);
         await sheetClosed(page);
