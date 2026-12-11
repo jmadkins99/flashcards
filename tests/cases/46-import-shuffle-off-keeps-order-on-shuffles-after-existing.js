@@ -41,7 +41,7 @@ const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/i
         eq(stored[0], 'existing', 'the existing Card stays first');
         eq(stored.slice(1).sort(), fronts.slice().sort(), 'the same Cards are stored');
         eq(stored.slice(1).join() !== fronts.join(), true, 'the order differs from the file');
-        eq(stored.slice(1), ['?'], 'seeded order');
+        eq(stored.slice(1), ['f1', 'f5', 'f6', 'f8', 'f10', 'f0', 'f2', 'f9', 'f7', 'f4', 'f3', 'f11'], 'the seeded order is repeatable');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: Shuffle off keeps order, on shuffles, both after existing.');
