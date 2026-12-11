@@ -44,6 +44,21 @@ instead of rerunning.
 **Shards.** `TEST_SHARD=i/n` runs every n-th case, starting at the i-th, so
 CI can split the suite across runners.
 
+Locally, run only the cases your change touches (a pattern is a substring of
+the case name). CI's `shard 1`-`shard 4` run the full suite and are the gate
+before merge, so push and let them run; a full local `bash run.sh` is
+optional.
+
+Never pipe a run through `tail` or `head`; redirect it to a file instead.
+
+**`TEST_CASES`.** Set but empty, or naming a case that doesn't exist, it exits
+non-zero before anything runs: check the list it came from rather than
+unsetting it, unless you do mean a full run.
+
+**Self-tests.** After changing `run.sh`, run `bash check-runner.sh`; after
+changing `cache-bust.sh`, run `bash check-cache-bust.sh`. CI's `guardrails`
+job runs both.
+
 **Duplicate numbers.** Two case files sharing a number prefix are refused
 before anything runs.
 
@@ -56,6 +71,8 @@ held prints the holder and waits; a lock whose pid is gone is taken over. The
 exact convention is the long comment in `run.sh` and is identical in the three
 repos. `check-runner.sh` tests it against a lock of its own and never touches
 the real one.
+If a run waits on a holder that is not a test run (a crash left a pid that was
+reused), delete that lock.
 
 ### Requirements
 
