@@ -8,7 +8,7 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setValue } = require('../lib/forms');
-const { PASTE, pressAdd, addDeck, deckRows, formError, notice, storedWords, storedWordRecords, appErrors, rowTap, fillAddWords, menuTap } = require('../lib/decks');
+const { addDeck, deckRows, formError, appErrors, menuTap } = require('../lib/decks');
 
 (async () => {
     const server = await start({ root: APP_ROOT });

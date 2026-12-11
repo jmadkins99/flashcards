@@ -8,7 +8,7 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setValue } = require('../lib/forms');
-const { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice, storedWords } = require('../lib/decks');
+const { addDeck, deckRows } = require('../lib/decks');
 
 (async () => {
     const server = await start({ root: APP_ROOT });
@@ -28,7 +28,7 @@ const { NAME, PASTE, fillAddDeck, pressAdd, addDeck, deckRows, formError, notice
         eq(await page.evaluate(() => Array.from(document.querySelectorAll('.content .add-deck-btn')).map((b) => b.textContent.trim())),
             ['Add deck'], 'the Add deck button is still there');
         await tap(page, '.add-deck-btn');
-        await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay textarea'));
+        await waitFor(page, 'the Add deck sheet', () => !!document.querySelector('.modal-overlay input'));
         eq(errors, [], 'no console errors');
         console.log('PASS: Decks alphabetical; Add deck stays.');
     } finally {

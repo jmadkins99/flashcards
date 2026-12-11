@@ -1,7 +1,7 @@
 // What this test covers
 // ----------------------
 // Undo puts the Graded Card back at the front of the queue, as Anki does, even
-// when the Deck mixes New and Review Cards. Two Words are learned on day one;
+// when the Deck mixes New and Review Cards. Two Cards are learned on day one;
 // on day five their Review Cards are due among the New ones. Grade three Cards,
 // Undo, and the Card Graded last is the one on screen again, followed by the
 // Card that followed it before.
@@ -11,7 +11,6 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow, backgroundFor } = require('../lib/clock');
-const { dictionary } = require('../lib/dictionary');
 const { addDeck, waitForDeckCounts, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, swipeDirection, waitForOtherCard, storedCards } = require('../lib/study');
 
@@ -32,7 +31,6 @@ async function gradeEasy(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        dictionary(page);
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);

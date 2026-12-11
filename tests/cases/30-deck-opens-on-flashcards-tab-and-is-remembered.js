@@ -1,15 +1,14 @@
 // What this test covers
 // ----------------------
 // Tapping a Deck row opens that Deck on the Flashcards tab, which reopens the
-// last Deck after a reload. A Word card shows the Word and a Definition card
-// the Definition. Deleting the open Deck points the tab back to the Decks tab.
+// last Deck after a reload. The Forward Direction shows the Front and the Reverse
+// Direction the Back. Deleting the open Deck points the tab back to the Decks tab.
 
 const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow } = require('../lib/clock');
-const { dictionary } = require('../lib/dictionary');
 const { addDeck, menuTap, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown } = require('../lib/study');
 
@@ -19,7 +18,6 @@ const { openDeck, goToTab, shown } = require('../lib/study');
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        dictionary(page);
         await setNow(page, '2026-12-07T10:00:00-07:00');
         const open = async () => {
             await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
@@ -28,11 +26,10 @@ const { openDeck, goToTab, shown } = require('../lib/study');
         await open();
         await addDeck(page, 'Alpha', 'prolix');
         await addDeck(page, 'Beta', 'tremendous');
-        await waitFor(page, 'both Definitions', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));
 
         await openDeck(page, 'Beta');
-        const word = await shown(page);
-        eq([word.side, word.text, word.swipeUp], ['Word', 'tremendous', true], 'a Word card shows the Word');
+        const front = await shown(page);
+        eq([front.side, front.text, front.swipeUp], ['Front', 'tremendous', true], 'the Forward Direction shows the Front');
 
         await open();
         await goToTab(page, 'Flashcards');
@@ -43,9 +40,9 @@ const { openDeck, goToTab, shown } = require('../lib/study');
             JSON.parse(storage.getItem('cards')).filter((c) => c.ord === 1))));
         await open();
         await goToTab(page, 'Flashcards');
-        await waitFor(page, 'the Definition card', () => !!document.querySelector('.study-card'));
-        const definition = await shown(page);
-        eq([definition.side, definition.text], ['Definition', 'n. the meaning of tremendous'], 'a Definition card shows the Definition');
+        await waitFor(page, 'the Reverse Direction', () => !!document.querySelector('.study-card'));
+        const back = await shown(page);
+        eq([back.side, back.text], ['Back', 'the meaning of tremendous'], 'the Reverse Direction shows the Back');
 
         await goToTab(page, 'Decks');
         await menuTap(page, 'Beta', 'Delete');

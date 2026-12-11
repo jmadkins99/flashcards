@@ -1,15 +1,14 @@
-        // Add deck: a name and a Paste. A refused Paste or name keeps what was
-        // typed, with the reason under the boxes.
-        function AddDeckModal({ onClose, onAdded }) {
+        // Add deck: just a name, which starts an empty Deck. A refused name keeps
+        // what was typed, with the reason under the box.
+        function AddDeckModal({ onClose }) {
             const { useState } = React;
             const [name, setName] = useState('');
-            const [paste, setPaste] = useState('');
             const [error, setError] = useState('');
 
             const submit = () => {
-                const result = Store.addDeck(name, paste);
+                const result = Store.addDeck(name);
                 if (result.error) { setError(result.error); return; }
-                onAdded(`Added ${result.added}, skipped ${result.skipped} duplicates`);
+                onClose();
             };
 
             return (
@@ -23,13 +22,6 @@
                             aria-label="Deck name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                        />
-                        <textarea
-                            className="input-field paste-box"
-                            placeholder="One word per line"
-                            aria-label="Words"
-                            value={paste}
-                            onChange={(e) => setPaste(e.target.value)}
                         />
                         {error && <div className="form-error">{error}</div>}
                         <button className="modal-btn primary" onClick={submit}>Add</button>

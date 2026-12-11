@@ -10,7 +10,6 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow } = require('../lib/clock');
-const { dictionary } = require('../lib/dictionary');
 const { addDeck, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown, flip, swipeDirection, waitForOtherCard, storedCards } = require('../lib/study');
 
@@ -31,12 +30,10 @@ async function gradeGood(page) {
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        dictionary(page);
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         await addDeck(page, 'Vocab', 'one\ntwo\nthree');
-        await waitFor(page, 'every Definition', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));
         await openDeck(page, 'Vocab');
         eq(await pills(page), 0, 'no pill before a Grade');
 

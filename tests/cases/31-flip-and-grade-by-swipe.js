@@ -12,7 +12,6 @@ const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { setNow } = require('../lib/clock');
-const { dictionary } = require('../lib/dictionary');
 const { addDeck, deckCounts, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown, flip, swipe, swipeDirection, storedCards } = require('../lib/study');
 
@@ -24,13 +23,11 @@ const NOW = '2026-12-07T10:00:00-07:00';
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        dictionary(page);
         await setNow(page, NOW);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         await addDeck(page, 'Vocab', 'one\ntwo\nthree\nfour');
-        await waitFor(page, 'every Definition', () => JSON.parse(storage.getItem('words')).every((w) => w.fetchStatus === 'done'));
-        eq(await deckCounts(page, 'Vocab'), 'New 4 · Learning 0 · Due 0', 'four Words show four new Cards');
+        eq(await deckCounts(page, 'Vocab'), 'New 4 · Learning 0 · Due 0', 'four Cards show four new Cards');
         await openDeck(page, 'Vocab');
 
         const first = await shown(page);
@@ -45,7 +42,7 @@ const NOW = '2026-12-07T10:00:00-07:00';
 
         await flip(page);
         const flipped = await shown(page);
-        eq([flipped.id, flipped.side, flipped.text], [first.id, 'Definition', 'n. the meaning of ' + first.text], 'the Flip shows the other side');
+        eq([flipped.id, flipped.side, flipped.text], [first.id, 'Back', 'the meaning of ' + first.text], 'the Flip shows the other side');
         // Anki's labels: steps inside the learn-ahead limit read "<10m", and the
         // 4 day Easy interval is fuzzed by the Card's id.
         eq(flipped.hints.map((h) => h.replace(/ · \d+d$/, ' · Nd')),

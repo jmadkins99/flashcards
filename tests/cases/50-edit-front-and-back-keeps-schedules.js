@@ -1,14 +1,13 @@
 // What this test covers
 // ----------------------
-// The pencil on the Card on screen opens the edit sheet for its Word. Saving a
-// new text and Definition updates both Cards and keeps both schedules, and
-// changing the text does not ask the dictionary for a new Definition.
+// The pencil on the Card on screen opens the edit sheet for its Card, labelled Front and
+// Back. Saving a new Front and Back updates the Card and keeps both Directions'
+// schedules.
 
 const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
 const { eq } = require('../lib/assert');
-const { dictionary } = require('../lib/dictionary');
 const { appErrors, storedWordRecords } = require('../lib/decks');
 const { shown, flip, swipeDirection, storedCards } = require('../lib/study');
 const { studyDeck, openSheet, sheetValues, fillSheet, sheetButton, sheetOpen } = require('../lib/edit');
@@ -19,7 +18,6 @@ const { studyDeck, openSheet, sheetValues, fillSheet, sheetButton, sheetOpen } =
     try {
         const page = await browser.newPage();
         const errors = attachConsole(page);
-        const fake = dictionary(page);
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
         await studyDeck(page, 'Vocab', 'one');
@@ -35,16 +33,14 @@ const { studyDeck, openSheet, sheetValues, fillSheet, sheetButton, sheetOpen } =
 
         await openSheet(page);
         const { words: [word] } = await storedWordRecords(page);
-        eq(await sheetValues(page), { text: 'one', definition: word.definition }, 'the sheet holds the Word and its Definition');
-        const asked = fake.requests.length;
+        eq(await sheetValues(page), { front: 'one', back: word.definition }, 'the sheet holds the Front and the Back');
         await fillSheet(page, 'uno', 'a hand-written meaning');
         await sheetButton(page, 'Save');
         await waitFor(page, 'the sheet to close', () => !document.querySelector('.modal-overlay'));
 
         const after = await storedWordRecords(page);
-        eq([after.words[0].id, after.words[0].text, after.words[0].definition], [word.id, 'uno', 'a hand-written meaning'], 'the Word is saved');
-        eq(after.cards.map((c) => ({ id: c.id, due: c.due, interval: c.interval, reps: c.reps, type: c.type })), graded, 'both Cards keep their schedules');
-        eq(fake.requests.length, asked, 'the text change did not refetch the Definition');
+        eq([after.words[0].id, after.words[0].text, after.words[0].definition], [word.id, 'uno', 'a hand-written meaning'], 'the Card is saved');
+        eq(after.cards.map((c) => ({ id: c.id, due: c.due, interval: c.interval, reps: c.reps, type: c.type })), graded, 'both Directions keep their schedules');
         eq(await sheetOpen(page), false, 'the sheet is closed');
 
         const now = await shown(page);
@@ -52,7 +48,7 @@ const { studyDeck, openSheet, sheetValues, fillSheet, sheetButton, sheetOpen } =
         eq(now.text, 'uno', 'the Card on screen shows the edit');
 
         eq(appErrors(errors), [], 'no console errors');
-        console.log('PASS: the edit sheet saves text and Definition, keeping schedules, with no refetch.');
+        console.log('PASS: the edit sheet saves Front and Back, keeping schedules.');
     } finally {
         await browser.close();
         await server.stop();

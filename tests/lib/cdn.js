@@ -20,7 +20,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const { answer, DICTIONARY_HOST } = require('./dictionary');
+// The app has no dictionary any more. A request to the old one is refused and
+// listed in page.dictionaryRequests, which a case can check stays empty.
+const DICTIONARY_HOST = 'api.dictionaryapi.dev';
 
 const NODE_MODULES = path.join(__dirname, '..', 'node_modules');
 
@@ -62,7 +64,10 @@ async function installCdnShim(page) {
     page.on('request', req => {
         let url;
         try { url = new URL(req.url()); } catch (_) { return req.continue(); }
-        if (url.hostname === DICTIONARY_HOST) return answer(page, req, url);
+        if (url.hostname === DICTIONARY_HOST) {
+            (page.dictionaryRequests = page.dictionaryRequests || []).push(req.url());
+            return req.respond({ status: 502, contentType: 'text/plain', body: 'the app has no dictionary' });
+        }
         if (url.hostname === 'www.gstatic.com') {
             const file = FIREBASE_SDK.exec(url.pathname);
             const local = file && path.join(NODE_MODULES, 'firebase', file[1]);

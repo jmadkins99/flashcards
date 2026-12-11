@@ -365,9 +365,6 @@
                                 const ids = new Set(incoming.map((w) => w.id));
                                 dropChunk(data.deckId, data.chunk, ids);
                                 words = [...words.filter((w) => !ids.has(w.id)), ...incoming];
-                                // A Word that stopped being done (the other device's newer copy) has no Cards.
-                                const notDone = new Set(incoming.filter((w) => w.fetchStatus !== 'done').map((w) => w.id));
-                                cards = cards.filter((c) => !notDone.has(c.wordId));
                             }
                         }
                         return { ...state, decks, words, cards, histories, openDeckId, tombstones };
