@@ -38,21 +38,23 @@ ships.
 case is listed as FLAKY and does not fail the run, but look into it.
 
 **Last run.** Every run replaces `tests/.last-run/` (git-ignored) with one
-`<case>.log` per case plus `summary.txt`. After a failure, read the log
+`<case>.log` per case plus `summary.txt`, which lists the failed, FLAKY and
+passed cases with their timings. After a failure, read the log
 instead of rerunning.
 
 **Shards.** `TEST_SHARD=i/n` runs every n-th case, starting at the i-th, so
 CI can split the suite across runners.
 
 Locally, run only the cases your change touches (a pattern is a substring of
-the case name). CI's `shard 1`-`shard 4` run the full suite and are the gate
-before merge, so push and let them run; a full local `bash run.sh` is
-optional.
+the case name). CI's `shard 1`-`shard 4` run the full suite and the required
+check `test` also depends on `guardrails`, so push and let them run; a full
+local `bash run.sh` is optional. If you do run it in full, start with
+`bash cache-bust.sh`.
 
 Never pipe a run through `tail` or `head`; redirect it to a file instead.
 
-**`TEST_CASES`.** Set but empty, or naming a case that doesn't exist, it exits
-non-zero before anything runs: check the list it came from rather than
+**`TEST_CASES`.** When it is set but empty, or names a case that doesn't exist,
+`run.sh` exits non-zero before anything runs: check the list it came from rather than
 unsetting it, unless you do mean a full run.
 
 **Self-tests.** After changing `run.sh`, run `bash check-runner.sh`; after
