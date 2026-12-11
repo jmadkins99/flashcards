@@ -24,3 +24,10 @@ cd tests && bash run.sh      # full test suite; installs its npm packages
 
 Served from `localhost`, the app uses its own `flashcards-local:` storage, so
 it never touches live data.
+
+## Importing cards
+
+A .csv, .tsv or .txt file can fill a Deck from the New Deck or Add cards
+sheet. The file format, with examples, is in
+[docs/import-format.md](docs/import-format.md); point an agent at it to get a
+file that imports the first time.

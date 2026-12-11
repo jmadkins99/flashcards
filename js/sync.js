@@ -330,6 +330,12 @@
                                 return !!home && home.deckId === deckId && home.chunk === n;
                             };
                         };
+                        // A Word's tombstone older than a copy of the Word coming in
+                        // is overruled: the copy was finished (or edited) after it.
+                        const newer = new Set(changed.filter((c) => c.kind === 'chunk').flatMap((c) => (c.data.words || [])
+                            .filter((w) => tombstones.some((t) => t.kind === 'word' && t.id === w.id && (w.modified || 0) > t.deleted))
+                            .map((w) => w.id)));
+                        if (newer.size) tombstones = tombstones.filter((t) => !(t.kind === 'word' && newer.has(t.id)));
                         const have = new Set(tombstones.map((t) => t.id));
                         for (const t of tombs) {
                             if (have.has(t.id)) continue;
@@ -356,7 +362,8 @@
                             } else if (kind === 'schedule') {
                                 if (have.has(data.deckId)) continue;
                                 const mine = inSchedule(data.deckId, data.chunk);
-                                const incoming = Object.values(data.cards).filter((c) => !have.has(c.wordId));
+                                const deletedAt = new Map(tombstones.map((t) => [t.id, t.deleted]));
+                                const incoming = Object.values(data.cards).filter((c) => !deletedAt.has(c.wordId) || (c.modified || 0) > deletedAt.get(c.wordId));
                                 const ids = new Set(incoming.map((c) => c.id));
                                 cards = cards.filter((c) => !mine(c) && !ids.has(c.id));
                                 for (const c of incoming) { cards.push(c); homeOfCard.set(c.id, { deckId: data.deckId, chunk: data.chunk }); }

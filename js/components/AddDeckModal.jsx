@@ -8,6 +8,7 @@
             const [error, setError] = useState('');
             const [file, setFile] = useState(null);
             const [shuffle, setShuffle] = useState(true);
+            const [reading, setReading] = useState(false);
 
             const submit = () => {
                 const result = file ? Store.addDeck(name, bothWays, file.text, shuffle) : Store.addDeck(name, bothWays);
@@ -37,9 +38,9 @@
                             Study both ways
                         </label>
                         <ImportPicker shuffle={shuffle} onShuffle={setShuffle} fileName={file && file.name}
-                            onText={(text, name) => setFile({ text, name })} />
+                            onReading={setReading} onText={(text, name) => setFile({ text, name })} />
                         {error && <div className="form-error">{error}</div>}
-                        <button className="modal-btn primary" onClick={submit}>Add</button>
+                        <button className="modal-btn primary" disabled={reading} onClick={submit}>Add</button>
                         <button className="modal-btn" onClick={onClose}>Cancel</button>
                     </div>
                 </div>

@@ -5,7 +5,7 @@
 
 const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
-const { launch, attachConsole, waitForApp, tap } = require('../lib/browser');
+const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
 const { eq } = require('../lib/assert');
 const { addDeck, openAddCards, sheetClosed, deckRows, appErrors, fillAddDeck, pressAdd, formError } = require('../lib/decks');
 const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/importing');
@@ -17,6 +17,11 @@ const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/i
         const page = await browser.newPage();
         const errors = attachConsole(page);
 
+        // The read of a chosen file takes a moment, as a big file's would.
+        await page.evaluateOnNewDocument(() => {
+            const read = File.prototype.text;
+            File.prototype.text = function () { return new Promise((r) => setTimeout(r, 400)).then(() => read.call(this)); };
+        });
         await page.goto(server.url + '/index.html', { waitUntil: 'networkidle0' });
         await waitForApp(page);
 
@@ -32,7 +37,10 @@ const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/i
 
         await fillAddDeck(page, 'Fresh');
         await setShuffle(page, false);
-        await importFile(page, 'one,1\ntwo,2\n');
+        await importFile(page, 'one,1\ntwo,2\n', 'cards.csv', false);
+        await waitFor(page, 'Add to hold off while the file is read', () => Array.from(document.querySelectorAll('.modal-overlay .modal-btn'))
+            .find((b) => b.textContent.trim() === 'Add').disabled);
+        await waitFor(page, 'the file name', () => !!document.querySelector('.import-picker .modal-text'));
         await pressAdd(page);
         await sheetClosed(page);
         eq(await deckRows(page), ['Fresh'], 'the Deck is made');

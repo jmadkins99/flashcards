@@ -2,7 +2,8 @@
 // ----------------------
 // A tab-separated file and a comma-separated file each import as Front/Back
 // Cards (tab wins when any line has one), and a quoted field keeps a
-// separator, a doubled quote and a line break.
+// separator, a doubled quote and a line break. A whitespace-only line with a
+// tab does not turn a comma file into a tab file.
 
 const { start } = require('../lib/server');
 const { APP_ROOT } = require('../lib/paths');
@@ -34,7 +35,7 @@ const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/i
         await addDeck(page, 'Commas');
         await openAddCards(page, 'Commas');
         await setShuffle(page, false);
-        await importFile(page, 'dog,chien\n"a,b",c\n"say ""hi""",salut\n"line1\nline2",multi\nlast,one\n');
+        await importFile(page, 'dog,chien\n\t \n"a,b",c\n"say ""hi""",salut\n"line1\nline2",multi\nlast,one\n');
         await importOutcome(page);
         eq(await storedPairs(page, 'Commas'),
             [['dog', 'chien'], ['a,b', 'c'], ['say "hi"', 'salut'], ['line1\nline2', 'multi'], ['last', 'one']],
