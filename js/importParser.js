@@ -32,8 +32,8 @@
         }
 
         // The records of the file as { fields, line } (line is the 1-based line
-        // the record starts on) and `open`, the lines of records whose quote
-        // never closed.
+        // the record starts on) and whether the record is `malformed`: a quote
+        // never closed, or characters follow a closing quote before the separator.
         function splitRecords(text, sep) {
             const records = [];
             let i = 0;
@@ -43,31 +43,32 @@
                 if (end < 0) end = text.length;
                 const first = text.slice(i, end);
                 if (first.trim() === '' || first[0] === '#') { i = end + 1; line++; continue; }
-                const record = { fields: [], line, open: false };
+                const record = { fields: [], line, malformed: false };
                 let field = '';
                 let quoted = false;
                 let atStart = true;
+                let closed = false;
                 while (i < text.length) {
                     const ch = text[i];
                     if (quoted) {
                         if (ch === '"' && text[i + 1] === '"') { field += '"'; i += 2; continue; }
-                        if (ch === '"') { quoted = false; i++; continue; }
+                        if (ch === '"') { quoted = false; closed = true; i++; continue; }
                         if (ch === '\n') line++;
                         field += ch;
                         i++;
                     } else if (ch === '"' && atStart) {
                         quoted = true; atStart = false; i++;
                     } else if (ch === sep) {
-                        record.fields.push(field.trim()); field = ''; atStart = true; i++;
+                        record.fields.push(field.trim()); field = ''; atStart = true; closed = false; i++;
                     } else if (ch === '\n') {
                         break;
                     } else {
-                        if (ch !== ' ' && ch !== '\r') atStart = false;
+                        if (ch !== ' ' && ch !== '\r') { atStart = false; if (closed) record.malformed = true; }
                         if (ch !== '\r' || text[i + 1] !== '\n') field += ch;
                         i++;
                     }
                 }
-                if (quoted) record.open = true;
+                if (quoted) record.malformed = true;
                 record.fields.push(field.trim());
                 records.push(record);
                 i++;
@@ -77,17 +78,17 @@
         }
 
         // Returns { cards: [{ front, back }], skipped } (in file order, or shuffled
-        // when `shuffle`) or { error, badLines }. `existingFronts` are the Fronts
+        // when `shuffle`) or { error }. `existingFronts` are the Fronts
         // already in the Deck.
         function parseImport(text, existingFronts, shuffle) {
             text = text.replace(/^\uFEFF/, '');
-            const sep = text.split('\n').some((l) => l[0] !== '#' && l.includes('\t')) ? '\t' : ',';
+            const sep = text.split('\n').some((l) => l.trim() !== '' && l.includes('\t')) ? '\t' : ',';
             const records = splitRecords(text, sep);
             const badLines = records
-                .filter((r) => r.open || r.fields.length !== 2 || !r.fields[0] || !r.fields[1])
+                .filter((r) => r.malformed || r.fields.length !== 2 || !r.fields[0] || !r.fields[1])
                 .map((r) => r.line);
             if (badLines.length) {
-                return { error: 'Nothing was imported. Each line needs a front and a back. Bad lines: ' + badLines.join(', ') + '.', badLines };
+                return { error: 'Nothing was imported. Each line needs a front and a back. Bad lines: ' + badLines.join(', ') + '.' };
             }
             const seen = new Set(existingFronts.map((f) => f.toLowerCase()));
             const cards = [];

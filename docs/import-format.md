@@ -11,12 +11,14 @@ cannot drift from the app.
   extensions follow the same rules.
 - Each line is one Card: the Front, then the Back.
 - A UTF-8 byte order mark at the start of the file is ignored.
-- The separator is a tab if any line of the file contains a tab. Otherwise it
-  is a comma. A file never mixes the two, so in a tab file a comma is plain
+- The separator is a tab if any line of the file contains a tab, a comment
+  line included but not a line of only spaces and tabs. Otherwise it is a
+  comma. A file never mixes the two, so in a tab file a comma is plain
   text.
 - Fields may be quoted as in RFC 4180. A quoted field may contain the
   separator, a line break, and a double quote written as two double quotes
-  (`""`).
+  (`""`). Nothing but spaces may follow a closing quote before the
+  separator or the end of the line, or the line is bad.
 - Blank lines and lines that start with `#` are skipped. There is no header
   row detection, so a header line becomes a Card unless it starts with `#`.
 - Each field is trimmed of spaces at both ends.

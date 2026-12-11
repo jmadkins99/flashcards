@@ -28,6 +28,21 @@ const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/i
         eq(outcome.error.replace(/^[^:]*: /, ''), '2, 5, 6, 7.', 'the message lists the bad line numbers');
         eq(outcome.message, null, 'no added message');
         eq(await storedPairs(page, 'Strict'), [], 'nothing was added, not even the good lines');
+        await tap(page, '.modal-overlay .modal-btn', { text: 'Done' });
+        await sheetClosed(page);
+
+        const refused = async (deck, content) => {
+            await addDeck(page, deck);
+            await openAddCards(page, deck);
+            await setShuffle(page, false);
+            await importFile(page, content);
+            const { error } = await importOutcome(page);
+            await tap(page, '.modal-overlay .modal-btn', { text: 'Done' });
+            await sheetClosed(page);
+            return error.replace(/^[^:]*: /, '');
+        };
+        eq(await refused('Stray', 'ok,fine\n"a"x,b\n'), '2.', 'characters after a closing quote make a bad line');
+        eq(await refused('Commented', '# note\twith a tab\nFrance,Paris\n'), '2.', 'a tab in a comment line makes the file a tab file');
 
         eq(appErrors(errors), [], 'no console errors');
         console.log('PASS: bad lines refuse the whole Import and list their numbers.');
