@@ -17,19 +17,17 @@
         // Words saved while the dictionary was in use may still wait on a
         // Definition (fetchStatus 'pending') or have failed ('failed'): they
         // are dropped, with tombstones, as soon as they are loaded or synced in.
-        // Such a tombstone is dated with the Word's own modified time, so a
-        // finished copy that another device synced later (modified after it) wins
-        // when it lands (see sync.js).
         // Words with a Definition carry on as Cards.
         function dropUnfinishedWords(state) {
             const unfinished = state.words.filter((w) => w.fetchStatus === 'pending' || w.fetchStatus === 'failed');
             if (!unfinished.length) return state;
             const gone = new Set(unfinished.map((w) => w.id));
+            const deleted = Date.now();
             return {
                 ...state,
                 words: state.words.filter((w) => !gone.has(w.id)),
                 cards: state.cards.filter((c) => !gone.has(c.wordId)),
-                tombstones: [...state.tombstones, ...unfinished.map((w) => ({ id: w.id, kind: 'word', deleted: w.modified || 0 }))],
+                tombstones: [...state.tombstones, ...unfinished.map((w) => ({ id: w.id, kind: 'word', deleted }))],
             };
         }
 

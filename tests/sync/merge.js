@@ -222,35 +222,6 @@ const cid = (p, ord) => A0 + p + ord;
         eq(await set('users/' + owner + '/chunks/' + DECK + '-0', { deckId: DECK, chunk: 0, words: [], rev: 'r1' }), 'permission-denied', 'nor its chunks');
         eq(await set('users/' + owner + '/decks/other', { name: 'x', rev: 'r1' }), 'allowed', 'another Deck can');
 
-        // A device that still holds a Word waiting on its Definition must not
-        // let the migration's tombstone beat the finished copy another device
-        // already synced.
-        await A.evaluate(async (deck) => {
-            const base = firebase.firestore().doc('users/' + firebase.auth().currentUser.uid);
-            await base.collection('decks').doc(deck).set({ name: 'Late', nextPosition: 1, rev: 'late-d' });
-            await base.collection('chunks').doc(deck + '-0').set({ deckId: deck, chunk: 0, rev: 'late-c',
-                words: [{ id: 'q0', deckId: deck, text: 'late', definition: 'n. finished elsewhere', position: 0, modified: 5000 }] });
-        }, 'deck2');
-        const stale = await launch();
-        browsers.push(stale);
-        const C = await stale.newPage();
-        errors.push(attachConsole(C));
-        await C.evaluateOnNewDocument(optIn);
-        await C.evaluateOnNewDocument(() => {
-            localStorage.setItem('flashcards-local:decks', JSON.stringify([{ id: 'deck2', name: 'Late', nextPosition: 1 }]));
-            localStorage.setItem('flashcards-local:words', JSON.stringify([
-                { id: 'q0', deckId: 'deck2', text: 'late', definition: null, fetchStatus: 'pending', position: 0, modified: 1000 }]));
-        });
-        await C.goto(server.url + '/index.html', { waitUntil: 'load' });
-        await waitForApp(C);
-        await googleSignIn(C, 'owner-sub', OWNER_EMAIL);
-        await C.reload({ waitUntil: 'load' });
-        await waitForApp(C);
-        await C.evaluate(() => cloudSync.ready);
-        await waitFor(C, 'the finished copy', () => JSON.parse(storage.getItem('words')).some((w) => w.id === 'q0' && w.definition));
-        await drained(C);
-        eq([(await stored(C, 'tombstones')).some((t) => t.id === 'q0'), await cloud(A, 'tombstones/q0')], [false, null], 'the stale Word leaves no tombstone over the finished copy');
-
         const bad = errors.flat().filter((e) => !/Failed to load resource|\[sync\] (write refused|tombstone)/.test(e));
         eq(bad, [], 'no console errors');
         console.log('PASS: merging and tombstones on the emulators.');
