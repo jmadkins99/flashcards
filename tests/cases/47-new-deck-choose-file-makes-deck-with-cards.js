@@ -42,6 +42,7 @@ const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/i
             .find((b) => b.textContent.trim() === 'Add').disabled);
         await waitFor(page, 'the file name', () => !!document.querySelector('.import-picker .modal-text'));
         await pressAdd(page);
+        await tap(page, '.modal-overlay .modal-btn', { text: 'Done' });
         await sheetClosed(page);
         eq(await deckRows(page), ['Fresh'], 'the Deck is made');
         eq(await storedPairs(page, 'Fresh'), [['one', '1'], ['two', '2']], 'with the imported Cards');
