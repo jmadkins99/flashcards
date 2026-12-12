@@ -1,6 +1,8 @@
         // Add deck: a name, and optionally an Import file whose Cards the Deck
         // starts with. A refusal (the name, or a bad Import) keeps what was typed,
-        // with the reason under the box, and makes no Deck.
+        // with the reason under the box, and makes no Deck. A Deck made from a file
+        // leaves the sheet open with the Import's counts until Done; one made
+        // without a file closes it straight away.
         function AddDeckModal({ onClose }) {
             const { useState } = React;
             const [name, setName] = useState('');
@@ -9,12 +11,24 @@
             const [file, setFile] = useState(null);
             const [shuffle, setShuffle] = useState(true);
             const [reading, setReading] = useState(false);
+            const [imported, setImported] = useState('');
 
             const submit = () => {
                 const result = file ? Store.addDeck(name, bothWays, file.text, shuffle) : Store.addDeck(name, bothWays);
                 if (result.error) { setError(result.error); return; }
-                onClose();
+                if (file) setImported(importMessage(result));
+                else onClose();
             };
+
+            if (imported) return (
+                <div className="modal-overlay">
+                    <div className="modal">
+                        <div className="modal-title">Add deck</div>
+                        <div className="modal-text import-result">{imported}</div>
+                        <button className="modal-btn primary" onClick={onClose}>Done</button>
+                    </div>
+                </div>
+            );
 
             return (
                 <div className="modal-overlay">

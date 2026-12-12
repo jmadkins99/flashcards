@@ -24,10 +24,7 @@
                 const result = Store.importCards(deck.id, text, shuffle);
                 setImported('');
                 setError(result.error || '');
-                if (!result.error) {
-                    const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
-                    setImported(`Added ${plural(result.added, 'card')}, skipped ${plural(result.skipped, 'duplicate')}.`);
-                }
+                if (!result.error) setImported(importMessage(result));
             };
 
             return (
