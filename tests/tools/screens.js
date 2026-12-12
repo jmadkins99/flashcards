@@ -62,11 +62,12 @@ async function walk(browser, url, spec, size, outDir) {
         await page.setViewport(SIZES[size]);
         await page.goto(url, { waitUntil: 'networkidle0' });
         if (new URL(page.url()).hostname !== '127.0.0.1') throw new Error('page is not on 127.0.0.1: ' + page.url());
-        if (spec.seed) {
-            await page.evaluate((ns, items) => {
-                for (const [k, v] of Object.entries(items)) localStorage.setItem(ns + k, v);
-            }, NS, spec.seed);
-        }
+        // Each size starts from the same saved data, so a screen that adds a
+        // Deck works at both sizes.
+        await page.evaluate((ns, items) => {
+            for (const k of Object.keys(localStorage)) if (k.startsWith(ns)) localStorage.removeItem(k);
+            for (const [k, v] of Object.entries(items)) localStorage.setItem(ns + k, v);
+        }, NS, spec.seed || {});
         await reload(page);
         const h = { pause, reload: () => reload(page), tap: (sel, opts) => tap(page, sel, opts) };
         let n = 0;
