@@ -3,10 +3,10 @@
 // The New Deck sheet has a name and the Study both ways switch (case 17): no Paste box or other field. The Deck it
 // makes is empty, with no Cards to study. (The name rules are case 10.)
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { setValue } = require('../lib/forms');
 const { NAME, pressAdd, sheetClosed, deckCounts, storedWordRecords, appErrors } = require('../lib/decks');
 

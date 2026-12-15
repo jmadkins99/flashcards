@@ -3,10 +3,10 @@
 // A hand-added Card's Directions come after the Deck's existing new
 // Directions in the study order: Cards added later show later.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, addCards, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, swipeDirection, waitForOtherCard } = require('../lib/study');
 

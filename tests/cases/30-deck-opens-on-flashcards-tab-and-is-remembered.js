@@ -4,11 +4,11 @@
 // last Deck after a reload. The Forward Direction shows the Front and the Reverse
 // Direction the Back. Deleting the open Deck points the tab back to the Decks tab.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow } = require('web-test-kit/lib/clock');
 const { addDeck, menuTap, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown } = require('../lib/study');
 

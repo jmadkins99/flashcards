@@ -3,10 +3,10 @@
 // Add cards saves the typed Front and Back as a Card, clears both boxes, puts
 // the cursor back in Front and leaves the sheet open until Done.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { setValue } = require('../lib/forms');
 const { FRONT, BACK, addDeck, openAddCards, typeCard, sheetClosed, storedWordRecords, appErrors } = require('../lib/decks');
 

@@ -11,10 +11,10 @@
 // - the rules let only the owner's account in, and only to the documents the
 //   app uses, and refuse a write whose base is not the cloud's current rev.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq, ok } = require('../lib/assert');
+const { eq, ok } = require('web-test-kit/lib/assert');
 const { openSettings } = require('../lib/settings');
 const { deckCounts } = require('../lib/decks');
 const { openDeck, flip, swipeDirection, waitForOtherCard, shown } = require('../lib/study');

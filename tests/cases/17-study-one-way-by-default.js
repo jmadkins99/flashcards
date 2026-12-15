@@ -6,10 +6,10 @@
 // and nothing in the Deck's menus changes it; Delete card's confirm names the
 // card alone.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, addCards, deckCounts, storedWordRecords, appErrors, BOTH_WAYS } = require('../lib/decks');
 const { openDeck, shown, flip } = require('../lib/study');
 const { openSheet, sheetButton } = require('../lib/edit');

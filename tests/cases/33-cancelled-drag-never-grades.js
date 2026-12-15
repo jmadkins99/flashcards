@@ -4,11 +4,11 @@
 // never Grades, even when it had travelled past the swipe threshold. A normal
 // touch swipe of the same length still Grades, so the cancel is what differs.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow } = require('web-test-kit/lib/clock');
 const { addDeck, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, storedCards, waitForOtherCard } = require('../lib/study');
 const { touchDrag, touchCancel } = require('../lib/touch');

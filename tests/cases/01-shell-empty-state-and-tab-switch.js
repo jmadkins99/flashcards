@@ -4,10 +4,10 @@
 // bottom nav switches to the Flashcards tab, which points back to the Decks
 // tab because no Deck is open, and the Decks tab comes back from the nav.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 
 const contentText = (page) => page.evaluate(() => document.querySelector('.content').innerText.trim());
 const contentButtons = (page) => page.evaluate(() =>

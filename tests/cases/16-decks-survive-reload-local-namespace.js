@@ -3,10 +3,10 @@
 // Decks and Cards survive a reload, and everything the app stored sits under
 // the local namespace, never the live one.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { setValue } = require('../lib/forms');
 const { addDeck, deckRows, storedWords } = require('../lib/decks');
 

@@ -4,11 +4,11 @@
 // comes straight back through learn-ahead; flipped there, Undo must still
 // show it with its Front side and no Grade hints.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow } = require('web-test-kit/lib/clock');
 const { addDeck, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, swipeDirection } = require('../lib/study');
 

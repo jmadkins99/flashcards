@@ -4,10 +4,10 @@
 // Card and both its Directions, leaves a tombstone, and the Flashcards tab moves on
 // to the next Card.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { appErrors, storedWordRecords } = require('../lib/decks');
 const { shown } = require('../lib/study');
 const { studyDeck, openSheet, sheetButton } = require('../lib/edit');
