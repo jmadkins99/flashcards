@@ -59,17 +59,22 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - run: bash tests/cache-bust.sh
-      - run: bash tests/check-cache-bust.sh
-      - run: bash tests/check-shellcheck.sh
-      # The runner self-test needs puppeteer-core and a Chrome.
+      # Node and the test dependencies (about a second) are needed by the kit's
+      # checks, which run from the kit in tests/node_modules. The runner
+      # self-test runs in the kit's own CI, not here.
       - uses: actions/setup-node@v5
         with:
           node-version: 24
       - name: Install test dependencies
         working-directory: tests
         run: npm install --silent --no-audit --no-fund
-      - run: bash tests/check-runner.sh
+      - working-directory: tests
+        run: bash node_modules/web-test-kit/cache-bust.sh
+      - working-directory: tests
+        run: bash node_modules/web-test-kit/check-shellcheck.sh
+      # The kit's check-precompile.js compiles the real index.html and its Babel
+      # scripts and judges them by what the server hands out.
+      - run: node tests/node_modules/web-test-kit/check-precompile.js .
 
   # The one check the "protect main" ruleset requires, so the shard count can
   # change without touching the ruleset. `always()` because a job skipped

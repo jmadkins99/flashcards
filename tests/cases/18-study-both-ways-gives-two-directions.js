@@ -5,13 +5,13 @@
 // one buries the other). The setting survives a reload, and Delete card's
 // confirm names the card and its reverse.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, addCards, deckCounts, storedWordRecords, appErrors } = require('../lib/decks');
 const { goToTab, openDeck, shown, flip, swipeDirection, storedCards } = require('../lib/study');
-const { setNow, backgroundFor } = require('../lib/clock');
+const { setNow, backgroundFor } = require('web-test-kit/lib/clock');
 const { openSheet, sheetButton } = require('../lib/edit');
 
 const NOW = '2026-12-07T10:00:00-07:00';

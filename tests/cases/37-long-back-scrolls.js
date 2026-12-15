@@ -5,11 +5,11 @@
 // edges. The swipe still works from the rest of the Card: an upward touch
 // swipe on the label flips it.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow } = require('web-test-kit/lib/clock');
 const { addDeck, addCards, appErrors } = require('../lib/decks');
 const { openDeck, shown, storedCards } = require('../lib/study');
 const { touchDrag } = require('../lib/touch');

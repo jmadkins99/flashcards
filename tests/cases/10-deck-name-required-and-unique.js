@@ -3,10 +3,10 @@
 // Add deck refuses an empty name and a name that clashes with an existing Deck
 // (ignoring case), each with a message, and makes no Deck then.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { setValue } = require('../lib/forms');
 const { fillAddDeck, pressAdd, addDeck, deckRows, formError } = require('../lib/decks');
 

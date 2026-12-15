@@ -5,10 +5,10 @@
 // Cards exist while the message shows, and Done only closes the sheet. A Deck
 // made without a file still closes the sheet straight away.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { sheetClosed, deckRows, appErrors, fillAddDeck, pressAdd } = require('../lib/decks');
 const { importFile, setShuffle, storedPairs } = require('../lib/importing');
 

@@ -7,11 +7,11 @@
 // in the swipe's direction and the next comes in. There are no Grade buttons,
 // and the Deck row's counts follow each Grade.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow } = require('web-test-kit/lib/clock');
 const { addDeck, deckCounts, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown, flip, swipe, swipeDirection, storedCards } = require('../lib/study');
 

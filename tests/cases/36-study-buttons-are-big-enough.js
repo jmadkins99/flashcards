@@ -4,11 +4,11 @@
 // phone renders at 0.75 scale as the 44px tap target AGENTS.md asks for: the
 // pencil, the Undo pill, the header gear and the bottom nav.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow } = require('web-test-kit/lib/clock');
 const { addDeck, appErrors } = require('../lib/decks');
 const { openDeck, flip, swipeDirection, waitForOtherCard, shown } = require('../lib/study');
 

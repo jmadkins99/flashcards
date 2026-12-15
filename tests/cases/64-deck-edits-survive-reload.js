@@ -2,10 +2,10 @@
 // ----------------------
 // Added Cards, a rename and a delete all survive a reload.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { setValue } = require('../lib/forms');
 const { addCards, addDeck, deckRows, storedWords, storedWordRecords, appErrors, menuTap } = require('../lib/decks');
 

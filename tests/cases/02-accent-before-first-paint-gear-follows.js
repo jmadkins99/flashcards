@@ -4,10 +4,10 @@
 // default-purple flash), is the palette for the day, and the gear is tinted
 // with that palette's `hi` shade.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, setNow } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 
 (async () => {
     const server = await start({ root: APP_ROOT });

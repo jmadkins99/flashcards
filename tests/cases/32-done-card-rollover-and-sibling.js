@@ -5,11 +5,11 @@
 // limit. A Card's Sibling is held back after one of its Cards is Graded, and
 // shows up when the app returns to the foreground after the 4 AM rollover.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow, advanceClock, backgroundFor } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow, advanceClock, backgroundFor } = require('web-test-kit/lib/clock');
 const { addDeck, deckCounts, appErrors } = require('../lib/decks');
 const { openDeck, goToTab, shown, flip, swipeDirection, storedCards } = require('../lib/study');
 

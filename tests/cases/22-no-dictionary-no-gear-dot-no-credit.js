@@ -4,10 +4,10 @@
 // waiting on its Definition in local data, and shows no gear dot, Failed words
 // section or Wiktionary credit in Settings.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { seedLegacy } = require('../lib/legacy');
 const { addDeck, appErrors } = require('../lib/decks');
 const { openSettings } = require('../lib/settings');

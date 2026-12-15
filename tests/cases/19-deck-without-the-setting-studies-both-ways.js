@@ -4,10 +4,10 @@
 // the setting) counts as on: a Card added to it gets Forward and Reverse
 // Directions, and Delete card's confirm names the reverse.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { seedLegacy } = require('../lib/legacy');
 const { addCards, storedWordRecords, appErrors } = require('../lib/decks');
 const { openDeck } = require('../lib/study');
