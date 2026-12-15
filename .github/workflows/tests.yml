@@ -23,72 +23,27 @@ permissions:
   contents: read
 
 jobs:
-  shard:
-    name: shard ${{ matrix.shard }}
-    # Skipped only for the merge push to main (see the top of the file). The
-    # "Run workflow" button still tests main on demand.
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    strategy:
-      fail-fast: false # let every slice finish, so one run shows every failure
-      matrix:
-        shard: [1, 2, 3, 4]
-    runs-on: ubuntu-latest # ships Google Chrome at /usr/bin/google-chrome, which tests/lib/browser.js finds
-    timeout-minutes: 20 # a hung Chrome would otherwise burn the 6-hour default
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - uses: actions/setup-java@v4 # case 80's Firebase emulators run on Java
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Run tests
-        working-directory: tests
-        env:
-          TEST_CASE_TIMEOUT: 300 # case 80 may download the emulators first
-          TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: bash run.sh
-
-  # The ?v= check compares the branch with its merge-base with origin/main,
-  # hence fetch-depth 0. Skipped on the merge push to main, like the shards.
-  guardrails:
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      # Node and the test dependencies (about a second) are needed by the kit's
-      # checks, which run from the kit in tests/node_modules. The runner
-      # self-test runs in the kit's own CI, not here.
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - name: Install test dependencies
-        working-directory: tests
-        run: npm install --silent --no-audit --no-fund
-      - working-directory: tests
-        run: bash node_modules/web-test-kit/cache-bust.sh
-      - working-directory: tests
-        run: bash node_modules/web-test-kit/check-shellcheck.sh
-      # The kit's check-precompile.js compiles the real index.html and its Babel
-      # scripts and judges them by what the server hands out.
-      - run: node tests/node_modules/web-test-kit/check-precompile.js .
-
-  # The one check the "protect main" ruleset requires, so the shard count can
-  # change without touching the ruleset. `always()` because a job skipped
-  # after a failed shard would count as passing; this one has to fail instead.
-  # The one skip it accepts is the merge push to main.
-  test:
-    needs: [shard, guardrails]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          merge_push="${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
-          ok() { [ "$1" = success ] || { [ "$merge_push" = true ] && [ "$1" = skipped ]; }; }
-          ok "${{ needs.shard.result }}" && ok "${{ needs.guardrails.result }}"
+  # The kit's shared workflow runs the four-shard suite, the ?v= check, the
+  # extra jobs below and the `kit / test` gate (the one check the "protect
+  # main" ruleset requires, so the shard count can change without touching the
+  # ruleset). All of it is skipped on the merge push to main, and the gate
+  # accepts that skip. Java is for case 80's and 90's Firebase emulators, and
+  # case 80 may download them first, hence the long case timeout.
+  kit:
+    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.0
+    with:
+      shards: '[1,2,3,4]'
+      java: true
+      case-timeout: '300'
+      # The kit's checks run from the kit in tests/node_modules. The runner
+      # self-test runs in the kit's own CI, not here. precompile compiles the
+      # real index.html and its Babel scripts and judges them by what the
+      # server hands out.
+      extra-jobs: >-
+        [
+        {"name":"shellcheck","run":"cd tests && npm install --silent --no-audit --no-fund && bash node_modules/web-test-kit/check-shellcheck.sh"},
+        {"name":"precompile","run":"(cd tests && npm install --silent --no-audit --no-fund) && node tests/node_modules/web-test-kit/check-precompile.js ."}
+        ]
 
   # Upload and deploy are separate jobs, as in GitHub's starter Pages
   # workflow: in one job, deploy-pages can look the artifact up before GitHub
@@ -96,9 +51,9 @@ jobs:
   # github-pages artifact fails on the duplicate); start a fresh run instead
   # ("Run workflow", or `gh workflow run tests.yml --ref main`).
   build:
-    needs: test
+    needs: kit
     # !cancelled(), not always(): a cancelled run must never deploy.
-    if: ${{ !cancelled() && needs.test.result == 'success' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.kit.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

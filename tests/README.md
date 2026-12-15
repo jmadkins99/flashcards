@@ -49,7 +49,8 @@ CI can split the suite across runners.
 
 Locally, run only the cases your change touches (a pattern is a substring of
 the case name). CI's `shard 1`-`shard 4` run the full suite and the required
-check `test` also depends on `guardrails`, so push and let them run; a full
+check `kit / test` also depends on the `?v= bump`, `shellcheck` and
+`precompile` jobs, so push and let them run; a full
 local `bash run.sh` is optional. If you do run it in full, start with
 `bash node_modules/web-test-kit/cache-bust.sh` (a full run does it anyway).
 
@@ -111,10 +112,11 @@ through `localStorage 'flashcards.emulatorPorts'`), so it can run beside case
 
 ## CI
 
-`.github/workflows/tests.yml`: four `shard` jobs run the suite, `guardrails`
-runs the kit's cache-bust, shellcheck and precompile checks, and `test`
-is the one required check. On the merge push to `main` the shards and
-guardrails are skipped (the ruleset only merges a green, up-to-date branch),
+`.github/workflows/tests.yml` calls the kit's shared workflow as the job `kit`:
+four `shard` jobs run the suite, `?v= bump` runs the kit's cache-bust check,
+the app's `shellcheck` and `precompile` jobs run the kit's other checks, and
+`kit / test` is the one required check. On the merge push to `main` all of
+them are skipped (the ruleset only merges a green, up-to-date branch),
 and `build` and `deploy` publish to GitHub Pages.
 
 ## How to add a test
