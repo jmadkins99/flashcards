@@ -4,10 +4,10 @@
 // that is not /flashcards/) the app writes under `flashcards-local:`, never
 // under the live `flashcards:` namespace.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck } = require('../lib/decks');
 
 (async () => {

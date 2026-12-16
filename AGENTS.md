@@ -22,7 +22,9 @@ this repo:
 - The scheduler's Node cases are the files in `tests/scheduler/cases/`: add a
   file there and the one suite case `tests/cases/09-scheduler-cases.js` runs
   it (see `tests/scheduler/run.js`), with no browser.
-- After changing `tests/cache-bust.sh`, run `bash tests/check-cache-bust.sh`.
+- The runner, lock, runner self-test, cache-bust check and screenshot core
+  come from web-test-kit, pinned in `tests/package.json`; change the kit as
+  `tests/README.md` says.
 
 ## Agent skills
 

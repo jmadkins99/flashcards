@@ -5,10 +5,10 @@
 // learning tick would change it), the sheet keeps its Card and the draft, and
 // Save edits that Card, not the Card now on top.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { appErrors, storedWordRecords } = require('../lib/decks');
 const { shown } = require('../lib/study');
 const { studyDeck, openSheet, sheetValues, fillSheet, sheetButton } = require('../lib/edit');

@@ -2,10 +2,10 @@
 // ----------------------
 // A large file (thousands of lines) imports with no cap.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, openAddCards, sheetClosed, deckRows, appErrors, fillAddDeck, pressAdd, formError } = require('../lib/decks');
 const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/importing');
 

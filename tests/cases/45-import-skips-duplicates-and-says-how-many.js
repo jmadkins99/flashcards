@@ -3,10 +3,10 @@
 // A Front matching an existing Card's or an earlier line's, ignoring case, is
 // skipped, and the message gives the added and skipped counts.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, openAddCards, sheetClosed, deckRows, appErrors, fillAddDeck, pressAdd } = require('../lib/decks');
 const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/importing');
 

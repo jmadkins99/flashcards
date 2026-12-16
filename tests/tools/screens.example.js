@@ -5,7 +5,7 @@
 module.exports = {
     screens: [
         { name: 'decks' },
-        { name: 'flashcards', run: (page, h) => h.tap('.bottom-nav-btn', { text: /Flashcards/ }) },
-        { name: 'settings', run: (page, h) => h.tap('.settings-btn') },
+        { name: 'flashcards', run: (page, h) => h.tap(page, '.bottom-nav-btn', { text: /Flashcards/ }) },
+        { name: 'settings', run: (page, h) => h.tap(page, '.settings-btn') },
     ],
 };

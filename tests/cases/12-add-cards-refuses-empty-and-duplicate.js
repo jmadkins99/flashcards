@@ -4,10 +4,10 @@
 // matches an existing Card's Front in the Deck, ignoring case, each with a
 // message, and adds nothing then. A Front used in another Deck is fine.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, addCards, openAddCards, typeCard, formError, storedWords, appErrors } = require('../lib/decks');
 
 (async () => {

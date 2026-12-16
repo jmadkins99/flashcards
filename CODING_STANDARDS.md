@@ -1,7 +1,7 @@
 # Coding standards
 
-Read at review. CI already enforces what a script can check (`tests/cache-bust.sh`
-and the shell checks); these are the judgement calls.
+Read at review. CI already enforces what a script can check (the kit's cache-bust
+and shell checks); these are the judgement calls.
 
 ## Tests: drive the app, not its insides
 

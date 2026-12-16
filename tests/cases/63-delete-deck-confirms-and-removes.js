@@ -4,10 +4,10 @@
 // Deck, its Cards and their Directions, and leaves tombstones for the Deck and its
 // Cards. Other Decks are untouched.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, deckRows, storedWordRecords, appErrors, menuTap } = require('../lib/decks');
 
 (async () => {

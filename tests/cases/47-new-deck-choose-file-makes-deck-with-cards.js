@@ -3,10 +3,10 @@
 // Choose file on the New Deck sheet makes the Deck with the imported Cards. If
 // the Import is refused, no Deck is made and the sheet stays open.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, openAddCards, sheetClosed, deckRows, appErrors, fillAddDeck, pressAdd, formError } = require('../lib/decks');
 const { importFile, setShuffle, importOutcome, storedPairs } = require('../lib/importing');
 

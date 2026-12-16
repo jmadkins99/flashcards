@@ -2,7 +2,7 @@
 
 Integration tests for flashcards. They drive the app in a headless Chrome
 browser, seed state, and verify what the user sees, plus a Node seam for the
-scheduler. The harness is gym-tracker's, trimmed.
+scheduler.
 
 ## Run the tests
 
@@ -10,6 +10,7 @@ scheduler. The harness is gym-tracker's, trimmed.
 cd tests
 bash run.sh                # everything
 bash run.sh 01             # just case 01
+bash run.sh 01 scheduler   # every case either filter matches
 bash run.sh scheduler      # just the scheduler's cases
 TEST_JOBS=1 bash run.sh 01 # one at a time
 TEST_SHARD=2/4 bash run.sh # every 4th case from the 2nd: one of CI's four slices
@@ -28,8 +29,9 @@ output is printed whole.
 changes the 120 second limit after which a hung case is killed and counted as
 a failure.
 
-**JSX compiled once per run.** `run.sh` runs `lib/precompile.js` before the
-cases start; `lib/server.js` (told by `TEST_COMPILED_DIR`) then serves the
+**JSX compiled once per run.** The runner runs `lib/precompile.js`
+(`KIT_PRECOMPILE_SCRIPT`, which calls the kit's `precompileApp`) before the
+cases start; the kit's `lib/server.js` (told by `TEST_COMPILED_DIR`) then serves the
 compiled files and an `index.html` that loads them as plain scripts without
 Babel. The app on disk is untouched. `TEST_PRECOMPILE=0` serves the page as it
 ships.
@@ -47,9 +49,10 @@ CI can split the suite across runners.
 
 Locally, run only the cases your change touches (a pattern is a substring of
 the case name). CI's `shard 1`-`shard 4` run the full suite and the required
-check `test` also depends on `guardrails`, so push and let them run; a full
+check `kit / test` also depends on the `?v= bump`, `shellcheck` and
+`precompile` jobs, so push and let them run; a full
 local `bash run.sh` is optional. If you do run it in full, start with
-`bash cache-bust.sh`.
+`bash node_modules/web-test-kit/cache-bust.sh` (a full run does it anyway).
 
 Never pipe a run through `tail` or `head`; redirect it to a file instead.
 
@@ -57,30 +60,36 @@ Never pipe a run through `tail` or `head`; redirect it to a file instead.
 `run.sh` exits non-zero before anything runs: check the list it came from rather than
 unsetting it, unless you do mean a full run.
 
-**Self-tests.** After changing `run.sh`, run `bash check-runner.sh`; after
-changing `cache-bust.sh`, run `bash check-cache-bust.sh`. CI's `guardrails`
-job runs both.
+**Where the runner comes from.** The runner (`run.sh`), the machine-wide test
+lock, the runner self-test, the slot-Chrome helper, the browser, server,
+assert and clock helpers, the cache-bust check, the shellcheck and precompile
+checks and the screenshot core come from
+[`web-test-kit`](https://github.com/jmadkins99/web-test-kit), pinned in
+`tests/package.json`. Never edit them under `node_modules`: fix them in the kit
+repo, tag a release and bump the pin here. `run.sh` here is a thin script that
+starts the kit's runner, and `test-kit.config.sh` holds flashcards' settings
+(lock name, 8 jobs, `America/Phoenix`, the JSX precompile script and the
+kit's cache-bust check as the guardrail a full run starts with). The kit's
+README documents the config file. Its CI runs the runner self-test, so this
+repo's CI does not.
 
 **Duplicate numbers.** Two case files sharing a number prefix are refused
 before anything runs.
 
 ### Machine-wide test lock
 
-Only one run at a time happens on the machine, across gym-tracker, kanban and
-flashcards, through a directory `machine-test-run.lock` in the user's temp
-folder holding an `info` file (`repo`, `pid`, `started`). A run that finds it
-held prints the holder and waits; a lock whose pid is gone is taken over. The
-exact convention is the long comment in `run.sh` and is identical in the three
-repos. `check-runner.sh` tests it against a lock of its own and never touches
-the real one.
-If a run waits on a holder that is not a test run (a crash left a pid that was
-reused), delete that lock.
+Only one run at a time on the machine, across every web app that uses the kit,
+so concurrent sessions stop slowing each other down. The convention (where the
+lock lives, what it holds, stale takeover, release) is in the kit's README,
+under "The machine-wide test lock". If a run waits on a holder that is not a
+test run (a crash left a pid that was reused), delete that lock.
 
 ### Requirements
 
 Node, Chrome (found in the usual places; `CHROME_PATH` overrides) and the npm
-packages `run.sh` installs on first run and again whenever `package.json` names a
-package that `node_modules` lacks (`tools/screens.js` doesn't install: it stops and says to run `cd tests && npm install`). `tests/node_modules` holds React,
+packages `run.sh` installs on first run, again when the installed web-test-kit's
+version is not the tag pinned in `package.json`, and again whenever
+`package.json` names a package that `node_modules` lacks (`tools/screens.js` doesn't install: it stops and says to run `cd tests && npm install`). `tests/node_modules` holds React,
 ReactDOM and @babel/standalone because `lib/cdn.js` answers the app's unpkg
 requests from there, so the suite needs no network and tests the versions
 `index.html` asks for. React stays on 18 (19 dropped the UMD builds) and Babel
@@ -103,10 +112,12 @@ through `localStorage 'flashcards.emulatorPorts'`), so it can run beside case
 
 ## CI
 
-`.github/workflows/tests.yml`: four `shard` jobs run the suite, `guardrails`
-runs `cache-bust.sh`, the shell checks and the runner self-test, and `test`
-is the one required check. On the merge push to `main` the shards and
-guardrails are skipped (the ruleset only merges a green, up-to-date branch),
+`.github/workflows/tests.yml` calls the kit's shared workflow as the job `kit`:
+four `shard` jobs run the suite, `?v= bump` runs the kit's cache-bust check,
+the app's `shellcheck` and `precompile` jobs run the kit's other checks, and
+`kit / test` is the one required check. On the merge push to `main` the
+other jobs are skipped and `kit / test` still runs and accepts that (the
+ruleset only merges a green, up-to-date branch),
 and `build` and `deploy` publish to GitHub Pages.
 
 ## How to add a test
@@ -123,18 +134,20 @@ and `build` and `deploy` publish to GitHub Pages.
 
 ## Directory layout
 
-- `run.sh`: the runner. `check-runner.sh`: its self-test, using
-  `selftest-cases/` and `selftest-chrome-cases/`.
-- `cache-bust.sh`: the `?v=` guardrail; `check-cache-bust.sh`: its self-test.
-- `check-shellcheck.sh`: lints the shell scripts here.
+- `run.sh`: thin, starts web-test-kit's runner. `test-kit.config.sh`:
+  flashcards' settings for it.
 - `cases/`: the suite. `scheduler/`: the scheduler's Node seam.
-- `lib/`: `browser.js` (launch, `tap`, `waitFor`, `resizeTo`), `server.js`,
-  `cdn.js`, `clock.js`, `precompile.js`, `assert.js`, `paths.js`.
-- `tools/screens.js`: the screenshot script.
+- `lib/`: `browser.js` (the kit's browser core with this app's settings),
+  `cdn.js`, `precompile.js` (the runner's precompile script), `paths.js` and
+  the app helpers. `server.js`, `assert.js` and `clock.js` are the kit's:
+  `require('web-test-kit/lib/server')` and so on.
+- `tools/screens.js`: the screenshot script, flashcards' hook on the kit's `lib/screens.js`.
 
 ## Screenshot script
 
-`tools/screens.js` serves the app on its own free port, walks a list of
+`tools/screens.js` is flashcards' hook (serving, seeding, the 127.0.0.1 guard)
+on web-test-kit's `lib/screens.js`, which walks the screens (hook documented in
+the kit's README). It serves the app on its own free port, walks a list of
 screens and writes a phone (390x844, DPR 2) and a desktop (1280x900) PNG of
 each, printing every path. It never touches real data (the namespace is
 `flashcards-local:`), stops its server and Chrome even when a screen fails,

@@ -4,10 +4,10 @@
 // (ignoring case) is refused with a message and changes nothing; the sheet
 // keeps what was typed. The same text in another Deck is allowed.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, appErrors, storedWordRecords, storedWords } = require('../lib/decks');
 const { studyDeck, openSheet, fillSheet, sheetButton, sheetError, sheetOpen, sheetValues } = require('../lib/edit');
 

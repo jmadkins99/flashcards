@@ -4,10 +4,10 @@
 // Add cards sheets, a studied Card on both sides, the edit sheet with its
 // delete confirm, and Settings use Card, Front and Back.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
+const { eq } = require('web-test-kit/lib/assert');
 const { addDeck, openAddCards, appErrors } = require('../lib/decks');
 const { openDeck, flip } = require('../lib/study');
 const { openSheet, sheetButton } = require('../lib/edit');

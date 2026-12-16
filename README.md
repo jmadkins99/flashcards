@@ -9,7 +9,7 @@ Terms (Deck, Word, Card, Grade and so on) are defined in `GLOSSARY.md`.
 
 - React 18 and Babel standalone from a CDN, no build step.
 - GitHub Pages, deployed by `.github/workflows/tests.yml` on each merge to
-  `main`. A pull request can only merge once that workflow's `test` check
+  `main`. A pull request can only merge once that workflow's `kit / test` check
   passes.
 - Puppeteer end-to-end tests in `tests/`, plus a Node seam for the scheduler.
 

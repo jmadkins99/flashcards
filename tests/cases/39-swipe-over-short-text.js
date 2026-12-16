@@ -5,11 +5,11 @@
 // gives: the text only scrolls when its content overflows, so it does not take
 // pans away from the stage. Text that fits keeps its normal size.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow } = require('web-test-kit/lib/clock');
 const { addDeck, addCards, waitForDeckCounts, appErrors } = require('../lib/decks');
 const { openDeck, shown, storedCards, waitForOtherCard } = require('../lib/study');
 const { touchDrag } = require('../lib/touch');

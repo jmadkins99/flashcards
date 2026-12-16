@@ -6,11 +6,11 @@
 // Undo, and the Card Graded last is the one on screen again, followed by the
 // Card that followed it before.
 
-const { start } = require('../lib/server');
+const { start } = require('web-test-kit/lib/server');
 const { APP_ROOT } = require('../lib/paths');
 const { launch, attachConsole, waitForApp, waitFor, tap } = require('../lib/browser');
-const { eq } = require('../lib/assert');
-const { setNow, backgroundFor } = require('../lib/clock');
+const { eq } = require('web-test-kit/lib/assert');
+const { setNow, backgroundFor } = require('web-test-kit/lib/clock');
 const { addDeck, waitForDeckCounts, appErrors } = require('../lib/decks');
 const { openDeck, shown, flip, swipeDirection, waitForOtherCard, storedCards } = require('../lib/study');
 
