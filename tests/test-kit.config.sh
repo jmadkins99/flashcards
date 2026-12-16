@@ -7,3 +7,4 @@ KIT_JOBS=8
 KIT_TIME_ZONE=America/Phoenix                 # Phoenix has no DST
 KIT_PRECOMPILE_SCRIPT=lib/precompile.js
 KIT_GUARDRAILS=("bash node_modules/web-test-kit/cache-bust.sh")
+KIT_NOMATCH_LOCK_CHECK=1

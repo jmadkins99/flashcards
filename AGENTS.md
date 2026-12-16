@@ -23,8 +23,8 @@ this repo:
   file there and the one suite case `tests/cases/09-scheduler-cases.js` runs
   it (see `tests/scheduler/run.js`), with no browser.
 - The runner, lock, runner self-test, cache-bust check and screenshot core
-  come from web-test-kit, pinned in `tests/package.json`. Never edit them under
-  `node_modules`; change the kit as `tests/README.md` says.
+  come from web-test-kit, pinned in `tests/package.json`; change the kit as
+  `tests/README.md` says.
 
 ## Agent skills
 

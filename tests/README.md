@@ -115,8 +115,9 @@ through `localStorage 'flashcards.emulatorPorts'`), so it can run beside case
 `.github/workflows/tests.yml` calls the kit's shared workflow as the job `kit`:
 four `shard` jobs run the suite, `?v= bump` runs the kit's cache-bust check,
 the app's `shellcheck` and `precompile` jobs run the kit's other checks, and
-`kit / test` is the one required check. On the merge push to `main` all of
-them are skipped (the ruleset only merges a green, up-to-date branch),
+`kit / test` is the one required check. On the merge push to `main` the
+other jobs are skipped and `kit / test` still runs and accepts that (the
+ruleset only merges a green, up-to-date branch),
 and `build` and `deploy` publish to GitHub Pages.
 
 ## How to add a test

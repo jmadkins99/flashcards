@@ -26,8 +26,8 @@ jobs:
   # The kit's shared workflow runs the four-shard suite, the ?v= check, the
   # extra jobs below and the `kit / test` gate (the one check the "protect
   # main" ruleset requires, so the shard count can change without touching the
-  # ruleset). All of it is skipped on the merge push to main, and the gate
-  # accepts that skip. Java is for case 80's and 90's Firebase emulators, and
+  # ruleset). The jobs are skipped on the merge push to main, and the gate
+  # still runs there and accepts the skipped jobs. Java is for case 80's and 90's Firebase emulators, and
   # case 80 may download them first, hence the long case timeout.
   kit:
     uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.0
