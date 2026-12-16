@@ -30,7 +30,7 @@ jobs:
   # still runs there and accepts the skipped jobs. Java is for case 80's and 90's Firebase emulators, and
   # case 80 may download them first, hence the long case timeout.
   kit:
-    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.0
+    uses: jmadkins99/web-test-kit/.github/workflows/app-tests.yml@v0.5.1
     with:
       shards: '[1,2,3,4]'
       java: true
