@@ -120,6 +120,17 @@ other jobs are skipped and `kit / test` still runs and accepts that (the
 ruleset only merges a green, up-to-date branch),
 and `build` and `deploy` publish to GitHub Pages.
 
+**Docs-only pushes skip the suite.** The kit's `changes` job diffs the branch
+against `origin/main`. When every changed file is an existing file that was
+only modified and is a doc, the shards and the `shellcheck` and `precompile`
+jobs only echo and pass (`?v= bump` still runs), and `kit / test` stays green.
+`docs-paths` in `tests.yml` says what counts as a doc: the root `*.md` files
+(`AGENTS.md`, `CODING_STANDARDS.md`, `GLOSSARY.md`, `README.md`),
+`tests/README.md`, and everything under `docs/adr/` and `docs/agents/`.
+`docs/import-format.md` is not one, because case 55 reads it. An added,
+deleted or renamed file, or any other file, runs the whole suite, and so does
+a manual run.
+
 ## How to add a test
 
 1. Pick the next free number in your range and add `cases/NN-name.js`; copy
